@@ -1121,4 +1121,450 @@ public async Task Lifecycle_ForgedRouteAndFields_PreserveForeignEvent(string act
 			await AssertFeedbackAsync(registrationDetails, "error-message", "alert", "No places are currently available.");
 		}
 	}
+
+	private static async Task GrantAdministratorAsync(WebApplicationFactory<Program> host, string email)
+	{
+		using var scope = host.Services.CreateScope();
+		var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+		var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+		var adminRole = await roles.FindByNameAsync(RoleNames.Administrator);
+
+		if (adminRole is null)
+		{
+			var created = await roles.CreateAsync(new IdentityRole(RoleNames.Administrator));
+			Assert.True(created.Succeeded);
+		}
+
+		var user = await users.FindByEmailAsync(email);
+		Assert.NotNull(user);
+		var assigned = await users.AddToRoleAsync(user!, RoleNames.Administrator);
+		Assert.True(assigned.Succeeded);
+	}
+
+	[Fact]
+	public async Task OrganizerOversight_OwnerForeignAndDualRoleScopesAreEnforced()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		var (ownerId, otherId) = await AccountsAsync(host);
+		var categoryId = await CategoryAsync(database);
+		var ownedId = await EventAsync(database, categoryId, ownerId, "Owned Oversight", EventStatus.Published);
+		var foreignId = await EventAsync(database, categoryId, otherId, "Foreign Oversight", EventStatus.Published);
+
+		await using (var arrange = database.CreateContext())
+		{
+			var participantId = await arrange.Users.Where(user => user.Email == ParticipantEmail)
+				.Select(user => user.Id).SingleAsync();
+			(await arrange.Events.SingleAsync(e => e.Id == foreignId)).Capacity = 4;
+			arrange.Registrations.AddRange(new Registration
+			{
+				UserId = participantId, EventId = foreignId, CreatedAt = FixedClock().GetLocalNow().DateTime
+			}, new Registration
+			{
+				UserId = ownerId, EventId = foreignId, CreatedAt = FixedClock().GetLocalNow().DateTime.AddMinutes(1)
+			});
+			await arrange.SaveChangesAsync();
+		}
+
+		using var owner = Browser(host);
+		await SignInAsync(owner, OwnerEmail);
+		var owned = await owner.GetAsync($"/Events/Registrations/{ownedId}");
+		Assert.Equal(HttpStatusCode.OK, owned.StatusCode);
+
+		var foreign = await owner.GetAsync($"/Events/Registrations/{foreignId}");
+		Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+		Assert.DoesNotContain(ParticipantEmail, await foreign.Content.ReadAsStringAsync());
+		Assert.DoesNotContain("Event Registrations", await foreign.Content.ReadAsStringAsync());
+
+		using var participant = Browser(host);
+		await SignInAsync(participant, ParticipantEmail);
+		var denied = await participant.GetAsync($"/Events/Registrations/{foreignId}");
+		Assert.Equal("/Account/AccessDenied", Location(denied).AbsolutePath);
+
+		await GrantAdministratorAsync(host, OwnerEmail);
+		using var dualRole = Browser(host);
+		await SignInAsync(dualRole, OwnerEmail);
+		var allowed = await dualRole.GetAsync($"/Events/Registrations/{foreignId}");
+		Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+		var html = await allowed.Content.ReadAsStringAsync();
+		Assert.Contains(ParticipantEmail, html);
+		Assert.Contains(OwnerEmail, html);
+		Assert.Contains("Participant", html);
+		Assert.Matches(@"Current registrations</dt>\s*<dd>2</dd>", html);
+		Assert.Matches(@"Remaining capacity</dt>\s*<dd>2</dd>", html);
+		await using var verify = database.CreateContext();
+		Assert.Equal(2, await verify.Registrations.CountAsync(r => r.EventId == foreignId));
+	}
+
+	[Theory]
+	[InlineData("/Admin")]
+	[InlineData("/Admin/Events")]
+	[InlineData("/AdminUsers")]
+	[InlineData("/AdminCategories")]
+	public async Task AdminRoutes_RequireAdministrator(string path)
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		await AccountsAsync(host);
+		using var anonymous = Browser(host);
+		Assert.Equal("/Account/Login", Location(await anonymous.GetAsync(path)).AbsolutePath);
+		using var organizer = Browser(host);
+		await SignInAsync(organizer, OwnerEmail);
+		Assert.Equal("/Account/AccessDenied", Location(await organizer.GetAsync(path)).AbsolutePath);
+		using var participant = Browser(host);
+		await SignInAsync(participant, ParticipantEmail);
+
+		var response = await participant.GetAsync(path);
+		Assert.Equal("/Account/AccessDenied", Location(response).AbsolutePath);
+	}
+
+	[Fact]
+	public async Task AdminCancel_FuturePublishedOtherOwnersEvent_RetainsOrganizerId()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		var (ownerId, otherId) = await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		var categoryId = await CategoryAsync(database);
+		var eventId = await EventAsync(database, categoryId, otherId, "Other Owner Published", EventStatus.Published);
+
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		var token = await FormTokenAsync(admin, "/Admin/Events");
+		var fields = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+		var post = await SendFormAsync(admin, $"/Admin/CancelEvent/{eventId}", fields);
+		Assert.Equal("/Admin/Events", Location(post).AbsolutePath);
+
+		await using var verify = database.CreateContext();
+		var eventItem = await verify.Events.AsNoTracking().SingleAsync(item => item.Id == eventId);
+		Assert.Equal(EventStatus.Cancelled, eventItem.Status);
+		Assert.Equal(otherId, eventItem.OrganizerId);
+	}
+
+	[Fact]
+	public async Task AdminCancel_MissingAntiforgeryTokenIsRejected()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		var (_, otherId) = await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		var categoryId = await CategoryAsync(database);
+		var eventId = await EventAsync(database, categoryId, otherId, "Token Protected", EventStatus.Published);
+
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		var fields = new Dictionary<string, string>();
+		var refused = await SendFormAsync(admin, $"/Admin/CancelEvent/{eventId}", fields);
+		Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+		var saved = await ReadEventAsync(database, eventId);
+		Assert.Equal(EventStatus.Published, saved.Status);
+		Assert.Equal(otherId, saved.OrganizerId);
+	}
+
+	[Theory]
+	[InlineData("draft")]
+	[InlineData("cancelled")]
+	[InlineData("at-start")]
+	[InlineData("past-start")]
+	public async Task AdminCancel_RejectsInvalidStateAndTime(string kind)
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		var clock = FixedClock();
+		using var host = CreateHost(database, clock);
+		var (_, otherId) = await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		var categoryId = await CategoryAsync(database);
+		var status = kind == "draft" ? EventStatus.Draft : kind == "cancelled" ? EventStatus.Cancelled : EventStatus.Published;
+		var id = await EventAsync(database, categoryId, otherId, "Ineligible Admin Cancellation", status);
+		var sourceId = await EventAsync(database, categoryId, otherId, "Eligible Token Source", EventStatus.Published);
+		if (kind is "at-start" or "past-start")
+		{
+			var start = clock.GetLocalNow().DateTime;
+			await SetStartAsync(database, id, kind == "at-start" ? start : start.AddMinutes(-1));
+		}
+
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		var token = await FormTokenAsync(admin, "/Admin/Events");
+		var fields = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+		var response = await SendFormAsync(admin, $"/Admin/CancelEvent/{id}", fields);
+		Assert.Equal("/Admin/Events", Location(response).AbsolutePath);
+
+		var saved = await ReadEventAsync(database, id);
+		Assert.Equal(status, saved.Status);
+		Assert.Equal(otherId, saved.OrganizerId);
+		Assert.Equal(EventStatus.Published, (await ReadEventAsync(database, sourceId)).Status);
+		var followUp = await admin.GetAsync("/Admin/Events");
+		var expectedRefusal = kind is "draft" or "cancelled" ? "Only a Published Event can be cancelled."
+			: "A Published Event can be cancelled only before it starts.";
+		var feedback = await followUp.Content.ReadAsStringAsync();
+		Assert.Contains("role=\"alert\"", feedback);
+		Assert.Contains(expectedRefusal, feedback);
+	}
+
+	[Fact]
+	public async Task OrganizerRole_GrantAndRemoveChangeMembershipOnly()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		var categoryId = await CategoryAsync(database);
+
+		string participantId;
+		string originalDisplayName;
+		using (var scope = host.Services.CreateScope())
+		{
+			var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+			var target = await users.FindByEmailAsync(ParticipantEmail);
+			Assert.NotNull(target);
+			participantId = target!.Id;
+			originalDisplayName = target.DisplayName;
+			Assert.False(await users.IsInRoleAsync(target, RoleNames.Administrator));
+		}
+
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		var token = await FormTokenAsync(admin, "/AdminUsers");
+		var fields = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+		var grant = await SendFormAsync(admin, $"/AdminUsers/GrantOrganizer/{participantId}", fields);
+		Assert.Equal("/AdminUsers", Location(grant).AbsolutePath);
+		var ownedId = await EventAsync(database, categoryId, participantId, "Stable Ownership", EventStatus.Draft);
+
+		using var promoted = Browser(host);
+		await SignInAsync(promoted, ParticipantEmail);
+		Assert.Equal(HttpStatusCode.OK, (await promoted.GetAsync("/Events/Manage")).StatusCode);
+
+		var remove = await SendFormAsync(admin, $"/AdminUsers/RemoveOrganizer/{participantId}", fields);
+		Assert.Equal("/AdminUsers", Location(remove).AbsolutePath);
+		using var demoted = Browser(host);
+		await SignInAsync(demoted, ParticipantEmail);
+		Assert.Equal("/Account/AccessDenied", Location(await demoted.GetAsync("/Events/Manage")).AbsolutePath);
+
+		using var verification = host.Services.CreateScope();
+		var manager = verification.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+		var participant = await manager.FindByIdAsync(participantId);
+		Assert.NotNull(participant);
+		Assert.False(await manager.IsInRoleAsync(participant!, RoleNames.Organizer));
+		Assert.False(await manager.IsInRoleAsync(participant!, RoleNames.Administrator));
+		Assert.Equal(originalDisplayName, participant!.DisplayName);
+		Assert.Equal(ParticipantEmail, participant.Email);
+		var actingAdmin = await manager.FindByEmailAsync(OwnerEmail);
+		Assert.NotNull(actingAdmin);
+		Assert.True(await manager.IsInRoleAsync(actingAdmin!, RoleNames.Administrator));
+		Assert.Equal(participantId, (await ReadEventAsync(database, ownedId)).OrganizerId);
+	}
+
+	[Fact]
+	public async Task Categories_CaseVariantNamesConflict()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		var academicId = await CategoryAsync(database);
+
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		var token = await FormTokenAsync(admin, "/AdminCategories/Create");
+		var fields = new Dictionary<string, string>
+		{
+			["Name"] = "Music",
+			["__RequestVerificationToken"] = token
+		};
+		var created = await SendFormAsync(admin, "/AdminCategories/Create", fields);
+		Assert.Equal("/AdminCategories", Location(created).AbsolutePath);
+
+		fields["Name"] = "music";
+		var duplicate = await SendFormAsync(admin, "/AdminCategories/Create", fields);
+		Assert.Equal(HttpStatusCode.OK, duplicate.StatusCode);
+		Assert.Contains("already exists", await duplicate.Content.ReadAsStringAsync());
+
+		fields["Name"] = "MUSIC";
+		var editConflict = await SendFormAsync(admin, $"/AdminCategories/Edit/{academicId}", fields);
+		Assert.Equal(HttpStatusCode.OK, editConflict.StatusCode);
+		Assert.Contains("already exists", await editConflict.Content.ReadAsStringAsync());
+
+		fields["Name"] = "Academic";
+		var sameName = await SendFormAsync(admin, $"/AdminCategories/Edit/{academicId}", fields);
+		Assert.Equal("/AdminCategories", Location(sameName).AbsolutePath);
+		await using var verify = database.CreateContext();
+		var names = await verify.Categories.AsNoTracking().Select(category => category.Name).ToListAsync();
+		Assert.Equal(1, names.Count(name => name.Equals("Music", StringComparison.OrdinalIgnoreCase)));
+		Assert.Contains("Academic", names);
+	}
+
+	[Fact]
+	public async Task CategoryDatabase_UniqueIndexRejectsCaseVariants()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		await using var db = database.CreateContext();
+		db.Categories.Add(new Category { Name = "Design" });
+		await db.SaveChangesAsync();
+
+		db.Categories.Add(new Category { Name = "design" });
+		var exception = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+		var sqlError = Assert.IsType<Microsoft.Data.SqlClient.SqlException>(exception.InnerException);
+		Assert.True(sqlError.Number is 2601 or 2627);
+		Assert.Contains("IX_Categories_Name", sqlError.Message, StringComparison.OrdinalIgnoreCase);
+
+		await using var verification = database.CreateContext();
+		var saved = await verification.Categories.AsNoTracking().Where(category => category.Name == "Design")
+			.Select(category => category.Name).ToListAsync();
+		Assert.Single(saved);
+		Assert.Equal("Design", saved[0]);
+	}
+
+	[Fact]
+	public async Task CategoryDelete_ReferencedRefusedAndUnusedSucceeds()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		var (ownerId, _) = await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		var referencedId = await CategoryAsync(database);
+		var eventId = await EventAsync(database, referencedId, ownerId, "Keep Event", EventStatus.Draft);
+		var before = EventFields(await ReadEventAsync(database, eventId));
+		int unusedId;
+		await using (var arrange = database.CreateContext())
+		{
+			var unused = new Category { Name = "Unused Seminar" };
+			arrange.Categories.Add(unused);
+			await arrange.SaveChangesAsync();
+			unusedId = unused.Id;
+		}
+
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		var confirmation = await admin.GetAsync($"/AdminCategories/Delete/{referencedId}");
+		Assert.Equal(HttpStatusCode.OK, confirmation.StatusCode);
+		Assert.Contains("currently used", await confirmation.Content.ReadAsStringAsync());
+		Assert.Equal(before, EventFields(await ReadEventAsync(database, eventId)));
+		var token = await FormTokenAsync(admin, "/AdminCategories/Create");
+		var fields = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+		var refused = await SendFormAsync(admin, $"/AdminCategories/DeleteConfirmed/{referencedId}", fields);
+		Assert.Equal("/AdminCategories", Location(refused).AbsolutePath);
+		var feedbackResponse = await admin.GetAsync("/AdminCategories");
+		Assert.Equal(HttpStatusCode.OK, feedbackResponse.StatusCode);
+		var feedbackHtml = await feedbackResponse.Content.ReadAsStringAsync();
+		Assert.Contains("This Category is in use and cannot be deleted.", feedbackHtml);
+		Assert.Equal(before, EventFields(await ReadEventAsync(database, eventId)));
+
+		await using (var verify = database.CreateContext())
+		{
+			Assert.True(await verify.Categories.AnyAsync(category => category.Id == referencedId));
+			Assert.True(await verify.Events.AnyAsync(item => item.Id == eventId && item.CategoryId == referencedId));
+		}
+
+		var deleted = await SendFormAsync(admin, $"/AdminCategories/DeleteConfirmed/{unusedId}", fields);
+		Assert.Equal("/AdminCategories", Location(deleted).AbsolutePath);
+		Assert.Equal(before, EventFields(await ReadEventAsync(database, eventId)));
+		await using var final = database.CreateContext();
+		Assert.False(await final.Categories.AnyAsync(category => category.Id == unusedId));
+	}
+
+	[Theory]
+	[InlineData("whitespace")]
+	[InlineData("too-long")]
+	[InlineData("trimmed")]
+	public async Task CategoryInput_BoundariesAndCanonicalName(string kind)
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		var name = kind == "whitespace" ? "   " : kind == "too-long" ? new string('x', 101) : "  Technology  ";
+		var fields = new Dictionary<string, string>
+		{
+			["Name"] = name,
+			["__RequestVerificationToken"] = await FormTokenAsync(admin, "/AdminCategories/Create")
+		};
+		using var response = await SendFormAsync(admin, "/AdminCategories/Create", fields);
+		await using var verify = database.CreateContext();
+		if (kind == "trimmed")
+		{
+			Assert.Equal("/AdminCategories", Location(response).AbsolutePath);
+			Assert.Equal("Technology", (await verify.Categories.SingleAsync()).Name);
+		}
+		else
+		{
+			Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+			var html = await response.Content.ReadAsStringAsync();
+			Assert.Contains("field-validation-error", html);
+			Assert.Contains(kind == "whitespace" ? "required" : "100", html);
+			Assert.Empty(await verify.Categories.ToListAsync());
+		}
+	}
+
+	[Fact]
+	public async Task AdministratorOnly_CannotReadRegistrationContacts()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		var (ownerId, _) = await AccountsAsync(host);
+		await GrantAdministratorAsync(host, ParticipantEmail);
+		var category = await CategoryAsync(database);
+		var id = await EventAsync(database, category, ownerId, "Organizer Contact Boundary", EventStatus.Published);
+		using var adminOnly = Browser(host);
+		await SignInAsync(adminOnly, ParticipantEmail);
+		Assert.Equal("/Account/AccessDenied", Location(await adminOnly.GetAsync($"/Events/Registrations/{id}")).AbsolutePath);
+		var html = await (await adminOnly.GetAsync("/Admin/Events")).Content.ReadAsStringAsync();
+		Assert.DoesNotContain("View Registrations", html);
+		Assert.Contains("Organizer Contact Boundary", html);
+	}
+
+	[Theory]
+	[InlineData(10)]
+	[InlineData(25)]
+	[InlineData(50)]
+	public async Task AdminEvents_AllStatusesOwnersCountsAndPaging(int size)
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		var (ownerId, otherId) = await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		var category = await CategoryAsync(database);
+		var ids = new List<int>();
+		for (var index = 0; index < 31; index++)
+			ids.Add(await EventAsync(database, category, index % 2 == 0 ? ownerId : otherId,
+				$"Oversight Row {index:D2}", (EventStatus)(index % 3)));
+		await using (var setup = database.CreateContext())
+		{
+			setup.Registrations.Add(new Registration { UserId = otherId, EventId = ids[0],
+				CreatedAt = FixedClock().GetLocalNow().DateTime });
+			await setup.SaveChangesAsync();
+		}
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		var html = await (await admin.GetAsync($"/Admin/Events?pageSize={size}")).Content.ReadAsStringAsync();
+		Assert.Equal(Math.Min(size, 31), Regex.Matches(html, "<h2>Oversight Row").Count);
+		Assert.Contains("Draft", html);
+		Assert.Contains("Published", html);
+		Assert.Contains("Cancelled", html);
+		Assert.Matches(@"Current registrations</dt><dd>1</dd>", html);
+		if (size < 31)
+		{
+			Assert.Contains($"pageSize={size}", html);
+			var last = await (await admin.GetAsync($"/Admin/Events?page=999&pageSize={size}")).Content.ReadAsStringAsync();
+			Assert.Contains("Oversight Row 30", last);
+			Assert.Equal(31 % size, Regex.Matches(last, "<h2>Oversight Row").Count);
+		}
+	}
+
+	[Theory]
+	[InlineData("11")]
+	[InlineData("invalid")]
+	public async Task AdminEvents_InvalidExplicitPageSize_Returns400(string size)
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database, FixedClock());
+		await AccountsAsync(host);
+		await GrantAdministratorAsync(host, OwnerEmail);
+		using var admin = Browser(host);
+		await SignInAsync(admin, OwnerEmail);
+		Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync($"/Admin/Events?pageSize={size}")).StatusCode);
+	}
 }

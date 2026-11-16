@@ -126,3 +126,12 @@ Registration and Published Capacity Edit coordinate through SQL Server Event-row
 locks; Draft deletion checks current Registrations. Evidence and required
 exercises are in [docs/requisitos-leccion-07.md](docs/requisitos-leccion-07.md) and
 [docs/ejercicios-leccion-07.md](docs/ejercicios-leccion-07.md).
+
+Lesson 8 adds owned-Event participant oversight, the Organizer+Administrator
+read exception, paginated Administrator Event oversight/cancellation, Organizer
+membership management and Category administration. Apply
+`EnforceCategoryNameUniqueness` with the database-update command above after
+checking existing Category names for conflicts and the 100-character limit.
+Evidence and required exercises are in
+[docs/requisitos-leccion-08.md](docs/requisitos-leccion-08.md) and
+[docs/ejercicios-leccion-08.md](docs/ejercicios-leccion-08.md).
