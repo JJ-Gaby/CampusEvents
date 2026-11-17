@@ -4,8 +4,8 @@ Course Project #1 — server-rendered ASP.NET Core MVC application.
 
 ## Prerequisites
 
-- .NET 10.x SDK
-- SQL Server Express LocalDB on Windows (`(localdb)\MSSQLLocalDB`), or an approved SQL Server endpoint.
+- .NET SDK 10.0.402 (`net10.0`); ASP.NET Core/EF Core 10.0.13.
+- SQL Server Express LocalDB on Windows (`(localdb)\MSSQLLocalDB`), or an explicitly approved SQL Server endpoint.
 
 ## Run from the solution folder
 
@@ -135,3 +135,64 @@ checking existing Category names for conflicts and the 100-character limit.
 Evidence and required exercises are in
 [docs/requisitos-leccion-08.md](docs/requisitos-leccion-08.md) and
 [docs/ejercicios-leccion-08.md](docs/ejercicios-leccion-08.md).
+
+## Final local checkpoint and handoff
+
+Lesson 9 retains the MVC/Razor application and SQL Server fixture. It adds
+generic uncached HTTP 500 responses, a five-POST/minute/IP/route lab limit for
+Login and account creation, metadata-only HTTP diagnostics and bounded security
+events. It coordinates Publish, Organizer/Admin Cancel and Participant Cancel
+with Edit/Register through the same Event-row lock. Identity lockout behavior
+remains unchanged. No new schema migration is required by Lesson 9.
+
+Repository layout: application in `src/CampusEvents`, relational/HTTP tests in
+`tests/CampusEvents.Tests`, supplied lesson references in `Lessons`, and required
+evidence/operational handoff in `docs`. Configure the four Development seed keys
+listed above with your own protected values before running. They are never
+seeded in Production. To run without `--project`, first change directory to
+`src/CampusEvents`, then use `dotnet run`.
+
+Before applying a migration, confirm database identity, current migration
+history, expected pending changes and recovery plan. Never reset an existing
+database to make startup succeed. Runtime SQL permissions and deployment/schema
+permissions must be reviewed separately for the selected host.
+
+Two distinct final-seat evidence procedures are documented: the automated
+isolated competing-request test checks outcomes/final rows; a deliberately held
+SQL Event lock and separate pending request demonstrate actual blocking. See
+[Lesson 7 evidence](docs/requisitos-leccion-07.md). Lesson 9 adds controlled
+cross-workflow lock orders with bounded waits and SQL observation. Run all tests
+using the solution commands above; the fixture requires authorized SQL Server
+and does not substitute InMemory or SQLite.
+
+For a local Release candidate:
+
+```cmd
+dotnet publish src/CampusEvents/CampusEvents.csproj -c Release -o artifacts/CampusEvents-Release
+tar -cf artifacts/CampusEvents-Release.tar -C artifacts/CampusEvents-Release .
+certutil -hashfile artifacts/CampusEvents-Release.tar SHA256
+```
+
+Generated artifacts are ignored. Deployment uses a host-approved protected
+`ConnectionStrings__DefaultConnection`, Production environment, separate
+migration authority, appropriate runtime, persistent protected Data Protection
+keys, HTTPS/trusted-proxy configuration and an approved time-zone/DST policy.
+No host, deployment URL, time policy or production credentials have been
+supplied; production deployment remains blocked. Local timings and browser
+samples do not certify an unknown host. Browser evidence distinguishes Edge
+from the integrated Chromium client; a second major desktop brand remains to
+be tested before claiming full compatibility.
+
+Required handoff and verification records:
+
+- [Project traceability and acceptance](docs/Project1-Traceability.md)
+- [Production readiness and pending owners](docs/Production-Readiness.md)
+- [Deployment SOP and Release digest](docs/Operations-SOP.md)
+- [Recovery runbook and incident playbook](docs/Recovery-and-Incident-Response.md)
+- [Lesson 9 exercises](docs/ejercicios-leccion-09.md)
+
+HTTP diagnostics log method/path/status/duration only; path identifiers and
+security-event IDs still need restricted access. Never publish logs containing
+credentials or participant rosters. Audit both projects with `dotnet package
+list --include-transitive --vulnerable` using the appropriate `--project`,
+review compatible fixes, and rebuild/retest before another Release.

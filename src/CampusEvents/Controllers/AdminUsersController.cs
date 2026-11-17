@@ -12,10 +12,14 @@ namespace CampusEvents.Controllers;
 public class AdminUsersController : Controller
 {
 	private readonly UserManager<ApplicationUser> _userManager;
+	private readonly ILogger<AdminUsersController> _logger;
+	private readonly TimeProvider _clock;
 
-	public AdminUsersController(UserManager<ApplicationUser> userManager)
+	public AdminUsersController(UserManager<ApplicationUser> userManager, ILogger<AdminUsersController> logger, TimeProvider clock)
 	{
 		_userManager = userManager;
+		_logger = logger;
+		_clock = clock;
 	}
 
 	[HttpGet]
@@ -49,6 +53,7 @@ public class AdminUsersController : Controller
 
 		if (await _userManager.IsInRoleAsync(user, RoleNames.Organizer))
 		{
+			LogMembership("OrganizerGrant", user.Id, "RejectedAlreadyAssigned");
 			TempData["ErrorMessage"] = "This user already has Organizer access.";
 
 			return RedirectToAction(nameof(Index));
@@ -64,6 +69,7 @@ public class AdminUsersController : Controller
 		}
 
 		TempData["StatusMessage"] = $"Organizer access was granted to {user.DisplayName}.";
+		LogMembership("OrganizerGrant", user.Id, "Succeeded");
 
 		return RedirectToAction(nameof(Index));
 	}
@@ -81,6 +87,7 @@ public class AdminUsersController : Controller
 
 		if (!await _userManager.IsInRoleAsync(user, RoleNames.Organizer))
 		{
+			LogMembership("OrganizerRemove", user.Id, "RejectedNotAssigned");
 			TempData["ErrorMessage"] = "This user does not currently have Organizer access.";
 
 			return RedirectToAction(nameof(Index));
@@ -96,7 +103,13 @@ public class AdminUsersController : Controller
 		}
 
 		TempData["StatusMessage"] = $"Organizer access was removed from {user.DisplayName}.";
+		LogMembership("OrganizerRemove", user.Id, "Succeeded");
 
 		return RedirectToAction(nameof(Index));
 	}
+
+	private void LogMembership(string action, string targetId, string outcome) =>
+		_logger.LogInformation(
+			"Security action {Action} by {ActorId} on User/{TargetId}: {Outcome}; trace {TraceId}; at {OccurredAtUtc:o}",
+			action, _userManager.GetUserId(User), targetId, outcome, HttpContext.TraceIdentifier, _clock.GetUtcNow());
 }
