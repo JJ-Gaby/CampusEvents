@@ -64,4 +64,23 @@ Las muestras están por debajo de aproximadamente 2 s; no se extrapolan a tráfi
 
 ## Decisión operativa
 
-Ver Production-Readiness: bloqueados host/URL, zona y DST, claves/sesión/proxy de producción, permisos desplegados, retención y objetivos de recuperación. No se promueve a producción ni se aprueban excepciones en nombre del instructor. Los controles OPS no sustituyen estados SRS ni crean identificadores SRS nuevos.
+Ver Production-Readiness: pendientes URL/recurso concreto, zona y DST, claves/sesión/proxy de producción, permisos desplegados, retención y objetivos de recuperación. La v2.6 especifica Azure como plataforma; su configuración y verificación siguen pendientes. No se promueve a producción ni se aprueban excepciones en nombre del instructor. Los controles OPS no sustituyen estados SRS ni crean identificadores SRS nuevos.
+
+## Actualización Lesson 09 v2.6 — 2026-11-30
+
+Se conserva la implementación de hardening previa. La referencia de Lessons se actualizó a v2.6. Los dos workflows se extrajeron sin cambios de los bloques YAML del MD: `.github/workflows/cems-ci.yml` y `.github/workflows/cems-deploy-azure.yml`.
+
+| Requisito / evidencia | Artefacto y procedimiento | Estado |
+| --- | --- | --- |
+| AC-010, CI relacional y paquete | Windows/LocalDB; restore, build Release, suite real, TRX, publish ZIP y SHA-256 | IMPLEMENTED—GitHub NOT EXECUTED |
+| AC-012, CD con gate | needs: ci; OIDC solo deploy/main; ZIP del mismo run/commit; GET HTTPS /Events | IMPLEMENTED—Azure/GitHub NOT EXECUTED |
+| Rechazo de una regresión en CI | Rama desechable, assertion fallida, CI rojo y restauración con CI verde | NOT EXECUTED; trabajo remoto diferido |
+| Esquema de despliegue | Script EF idempotente local en artifacts; no aplica migraciones | Preparación local; esquema Azure NOT EXECUTED |
+| AC-008 / AC-012, persistencia remota | Prueba autenticada y restart/redeploy sobre URL Azure | NOT EXECUTED; falta destino configurado |
+| AC-013, handoff | README y SOP describen workflows, configuración, separación SQL/OIDC y pendientes | IMPLEMENTED documental |
+
+El usuario indicó completar el trabajo local primero. No se han creado recursos Azure, enviado cambios a GitHub ni atribuido éxito remoto a pruebas locales. Los resultados del checkpoint anterior conservan sus fechas y contexto; no se convierten en evidencia de v2.6 ejecutada en GitHub.
+
+Verificación local v2.6: restore correcto, Release build sin warnings/errors, auditoría NuGet directa/transitiva de ambos proyectos sin paquetes vulnerables reportados por NuGet.org, script idempotente generado y revisado, EF sin cambios de modelo pendientes. Ambos YAML coinciden exactamente con sus bloques en el MD. Publicación y smoke HTTPS locales completados; digest, contexto y respuestas en Operations-SOP. La comparación literal con el MD no sustituye una ejecución real en Actions.
+
+Suite acumulada local del 2026-11-30: **141/141 aprobados, cero fallos, cero omitidos, duración 9 min 13 s**. Comando: `dotnet test tests/CampusEvents.Tests/CampusEvents.Tests.csproj -c Release --no-build --logger "trx;LogFileName=CemsLocal.trx" --results-directory test-results`. TRX local ignorado: `test-results/CemsLocal.trx`. SQL Server LocalDB con bases aisladas del fixture; no es un run de GitHub Actions ni una prueba de Azure SQL.

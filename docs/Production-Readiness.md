@@ -1,6 +1,12 @@
 # Production readiness — Lesson 09
 
-Fecha: 2026-11-17. Alcance: revisión local; **NO-GO para despliegue**. El MD no define host, zona institucional ni responsables nominales. El usuario confirmó que no se proporcionan datos adicionales. Los cargos siguientes identifican al responsable que debe designarse; no representan aprobaciones recibidas.
+Fecha de evidencia original: 2026-11-17. Actualización v2.6: 2026-11-30. Alcance: revisión local; **NO-GO para despliegue**. El MD actualizado define Azure App Service Windows y Azure SQL con elegibilidad gratuita verificada. El usuario pidió completar primero el trabajo local; aún no se han configurado suscripción, recursos, zona institucional ni responsables nominales. Los cargos siguientes identifican al responsable que debe designarse; no representan aprobaciones recibidas. Las referencias anteriores a HOST NOT SPECIFIED describen la falta de un destino concreto configurado, no la ausencia de una plataforma en v2.6.
+
+## Automatización y destino v2.6
+
+Los workflows `cems-ci.yml` y `cems-deploy-azure.yml` están implementados según el MD. CI ejecuta pruebas relacionales reales, empaqueta el Release y registra SHA-256; CD depende de CI y consume el artefacto del mismo commit/run. La identidad OIDC solo se habilita en el job de despliegue desde main. No se ejecutan migraciones desde CD ni con la identidad web.
+
+Estado remoto: **NOT EXECUTED / DEFERRED BY USER**. Pendientes: verificar oferta Azure for Students, SQL gratuito y cuota F1; recursos y firewall; principal runtime SQL limitado; autoridad de migración; bootstrap Administrator de Production aprobado; secretos/configuración del host; key ring y política horaria; trust OIDC y configuración GitHub; CI exitoso, fallo deliberado en rama desechable y recuperación; despliegue y smoke autenticado con persistencia tras restart. No se han creado recursos ni habilitado cargos.
 
 | Control | Responsable | Evidencia local | Decisión de despliegue / siguiente acción |
 | --- | --- | --- | --- |

@@ -15,6 +15,29 @@ Base de origen: commit Lesson 08 `5583f81`; código de publicación: rama lesson
 
 Publicación local del 2026-11-17 completada, con restore actualizado y compilación Release correcta. Archivo `artifacts/CampusEvents-Release.tar`, 83.889.152 bytes. SHA-256: `7CBA41D29D3ED248C9CCCAF0ACBB43971513A2034340644D2FE2FF92CC3E3676`. Se generó del código revisado de lesson-09 antes del commit de cierre; ese checkpoint registra el mismo código y la documentación de evidencia. Es un candidato local, no una promoción aprobada ni una prueba de compilación bit a bit reproducible.
 
-Host/URL, esquema remoto, operador nominal, ventana, aprobación y smoke productivo: **BLOCKED—HOST NOT SPECIFIED**. No se ha desplegado ni enviado a GitHub.
+Estado original del 2026-11-17: host/URL, esquema remoto, operador nominal, ventana, aprobación y smoke productivo bloqueados. No se desplegó ni envió a GitHub en ese checkpoint.
 
 Smoke del artefacto local, Production en HTTPS localhost:7290, base privada: Events 200, Details/500 200, css/site.css 200; Login 302 a Admin/Events y destino 200. Cookie observada con HttpOnly, Secure y SameSite=Lax. POST administrativo sin token: 400. No se ejecutan semillas Development. Proceso de ensayo detenido al terminar. Esto comprueba el candidato publicado; no certifica TLS, secretos, permisos, claves ni persistencia de un host externo.
+
+## Handoff v2.6 — 2026-11-30
+
+Plataforma indicada ahora por el MD: Azure for Students, App Service Windows .NET 10/F1 y Azure SQL Database con oferta gratuita comprobada. El usuario solicitó completar primero el trabajo local. No hay URL ni ejecución GitHub/Azure nueva; promoción **NO-GO** hasta configurar y verificar el destino.
+
+1. Verificar suscripción, región, oferta SQL gratuita sin sobrecargos y cuota F1 antes de crear recursos en un único resource group. Si no aparece la oferta gratuita real, detenerse y obtener la alternativa aprobada.
+2. Revisar `artifacts/cems-idempotent.sql`, confirmar destino/recuperación y aplicar solo con autoridad de migración separada. Crear el usuario SQL contenido runtime con lectura/escritura y sin DDL/db_owner. Permitir únicamente IP cliente migradora y outbound IPs de la Web App; mantener TLS y TrustServerCertificate=False.
+3. Configurar Production y conexión runtime privada en App Service; verificar claves persistentes, zona/DST y bootstrap Administrator aprobado. No activar las semillas Development.
+4. Configurar OIDC para main y los tres identificadores AZURE_CLIENT_ID, AZURE_TENANT_ID y AZURE_SUBSCRIPTION_ID como secrets GitHub; AZURE_WEBAPP_NAME como variable. No usar client secret/publish profile ni copiar la conexión SQL a Actions.
+5. Cuando se retome GitHub, abrir PR de lesson-09 a main y exigir CI exitoso. Demostrar un test fallido y su reparación en rama desechable, sin mezclar el defecto. CD invoca el mismo CI y despliega el ZIP de ese run/commit solo si CI pasa; no aplica migraciones.
+6. Registrar URLs de CI/CD, commit SHA, TRX, digest del ZIP, historial de migraciones y URL pública. Comprobar UC-001–UC-008, negativas, roles/ownership, refresh y persistencia tras restart/redeploy. Actualizar trazabilidad y README con resultados reales; mantener el host hasta finalizar evaluación.
+
+Los workflows están escritos; no se declaran verificados los runners, gates ni recursos remotos. La autorización para trabajo local no se interpreta como aprobación de recursos de pago.
+
+### Candidato local v2.6
+
+Restore y build Release del 2026-11-30 correctos, sin warnings/errors. `dotnet publish --no-build` generó el candidato con el código de `0e90b65`; los cambios v2.6 afectan workflows, referencia y documentación, no el binario. ZIP local `artifacts/cems-release.zip`: 28.190.707 bytes, SHA-256 `D3FC3D047CD90324D165C83E63BD83E8802921F6C5119DCE03067DB3FD214F89`. No es un artefacto generado ni promovido por GitHub Actions.
+
+Script idempotente generado y revisado: cuatro migraciones, tablas Identity/Categories/Events/Registrations, claves foráneas, unicidad UserId/EventId y nombre Category; SHA-256 `F694837360663B9CCC072B12B4DA8070ACF356FC6C3A5A020051A324433F4A06`. No se aplicó a Azure ni a la base normal. EF confirmó que no hay cambios de modelo pendientes.
+
+Startup Production desde el directorio publicado correcto. Primer intento con contentRoot relativo duplicado falló antes de arrancar; se corrigió la invocación, sin cambios de código. Smoke final HTTPS localhost:7292, certificado local y base de práctica `CemsL05Practice_20261116`, solo lecturas: `/Events` 200, `/css/site.css` 200, `/Events/Manage` y `/Admin/Events` 302, `/Home/Error` 500 con Cache-Control no-store,no-cache. Proceso detenido tras el ensayo. Esto no acredita TLS público, login remoto ni persistencia Azure.
+
+Suite completa Release del mismo checkpoint: 141/141 aprobados, cero fallos/omitidos, 9 min 13 s; TRX local `test-results/CemsLocal.trx`. Auditoría directa/transitiva de ambos proyectos: NuGet.org disponible, ningún paquete vulnerable reportado. Commit local solicitado por el MD: `Lesson 09: Implemented and Verified`; no se realiza push ni promoción remota en este checkpoint.

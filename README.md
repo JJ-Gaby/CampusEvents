@@ -177,8 +177,11 @@ Generated artifacts are ignored. Deployment uses a host-approved protected
 `ConnectionStrings__DefaultConnection`, Production environment, separate
 migration authority, appropriate runtime, persistent protected Data Protection
 keys, HTTPS/trusted-proxy configuration and an approved time-zone/DST policy.
-No host, deployment URL, time policy or production credentials have been
-supplied; production deployment remains blocked. Local timings and browser
+Lesson 9 v2.6 specifies Windows Azure App Service (.NET 10, Free F1) and Azure
+SQL Database when the subscription is eligible for the free offer. Azure
+provisioning and GitHub execution are deferred at the user's request while
+the local work is completed. No live deployment URL, subscription, approved
+time policy or production credentials have been supplied. Local timings and browser
 samples do not certify an unknown host. Browser evidence distinguishes Edge
 from the integrated Chromium client; a second major desktop brand remains to
 be tested before claiming full compatibility.
@@ -196,3 +199,41 @@ security-event IDs still need restricted access. Never publish logs containing
 credentials or participant rosters. Audit both projects with `dotnet package
 list --include-transitive --vulnerable` using the appropriate `--project`,
 review compatible fixes, and rebuild/retest before another Release.
+
+## GitHub Actions and Azure handoff — Lesson 9 v2.6
+
+The workflows match the supplied lesson:
+
+- [.github/workflows/cems-ci.yml](.github/workflows/cems-ci.yml): pull requests
+  to `main`, manual runs and reusable calls restore/build/test on Windows with
+  real SQL Server LocalDB, then publish a Release ZIP and SHA-256. TRX evidence
+  is retained even if a test fails.
+- [.github/workflows/cems-deploy-azure.yml](.github/workflows/cems-deploy-azure.yml):
+  pushes to `main` and manual runs invoke CI first. Deployment requires CI to
+  succeed and uses that run's artifact for the same commit. Only the deploy job
+  receives OIDC token permission; it deploys to App Service and checks `/Events`.
+
+Before enabling deployment, configure the verified Azure target and GitHub
+OIDC trust for `main`. Required repository secrets are `AZURE_CLIENT_ID`,
+`AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`; the repository variable is
+`AZURE_WEBAPP_NAME`. No Azure client password or publish profile is used.
+Configure `ASPNETCORE_ENVIRONMENT=Production` and the private runtime-only
+`ConnectionStrings__DefaultConnection` in App Service. Keep SQL migration
+credentials separate from runtime and GitHub Actions.
+
+Generate the reviewable schema script locally:
+
+```cmd
+dotnet ef migrations script --idempotent --project .\src\CampusEvents\CampusEvents.csproj --startup-project .\src\CampusEvents\CampusEvents.csproj -o .\artifacts\cems-idempotent.sql
+```
+
+The script is an ignored local artifact; generation does not apply migrations.
+Before remote execution, review the schema and target, establish the limited
+SQL runtime user, restrictive firewall rules, persistent session keys and a
+course-approved Production Administrator bootstrap. Development seeds stay
+disabled in Production. Follow the Azure steps in the supplied Lesson 9 and
+[Operations SOP](docs/Operations-SOP.md).
+
+GitHub CI success/failure gates, OIDC deployment, the live URL and authenticated
+remote persistence checks remain **NOT EXECUTED** until the remote work begins.
+Local test results do not establish that the GitHub runner or Azure target works.

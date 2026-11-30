@@ -1,7 +1,7 @@
 # **Project: Campus Events**
 ## **Lesson 9 — Hardening, Regression Testing, Deployment, and Midterm Delivery**
 
-Revision: 2026.11.16.1
+Revision: 2026.11.23.1 (document version 2.6.0)
 
 # Table of Contents
 
@@ -27,6 +27,8 @@ Revision: 2026.11.16.1
 	- [Plan recovery and operational response](#plan-recovery-and-operational-response)
 	- [Finalize the inherited README and repository handoff](#finalize-the-inherited-readme-and-repository-handoff)
 	- [Prepare a Release artifact and an approved deployment handoff](#prepare-a-release-artifact-and-an-approved-deployment-handoff)
+	- [Implement GitHub Actions CI and gated CD](#implement-github-actions-ci-and-gated-cd)
+	- [Deploy CEMS using Azure for Students and Azure SQL Database](#deploy-cems-using-azure-for-students-and-azure-sql-database)
 - [Discussion](#discussion)
 	- [Requirements-driven stabilization and bounded change](#requirements-driven-stabilization-and-bounded-change)
 	- [Requirements traceability and reproducible evidence](#requirements-traceability-and-reproducible-evidence)
@@ -132,10 +134,12 @@ By the end of this lesson, you should be able to:
 12. **Evaluate** NuGet dependency advisories, release inputs and artifact provenance, and justify patch or exception decisions.
 13. **Prepare and rehearse** a deployment SOP, outage/recovery runbook and privileged-account incident playbook, using recovery and readiness criteria suitable for the selected host.
 14. **Configure and verify** metadata-only ASP.NET Core HTTP request/response logging, including safe status/duration evidence and sensitive-data exclusions.
+15. **Implement and interpret** GitHub Actions CI with real SQL Server relational tests, a reproducible Release artifact, an enforced failure gate, and authenticated OIDC CD.
+16. **Provision, deploy, and verify** an Azure for Students Web App and Azure SQL deployment while controlling cost, network access, runtime privileges, migrations, and observable acceptance evidence.
 
 # SRS Requirements and Use Cases
 
-Final CEMS stabilization integrates the previously implemented functional workflows with system-level quality evaluation, release preparation, and acceptance requirements. The requirements below are from the approved Project 1 SRS, version 1.3.3.
+Final CEMS stabilization integrates the previously implemented functional workflows with system-level quality evaluation, release preparation, and acceptance requirements. The requirements below are from the instructor-approved Project 1 SRS, version 1.4.0 (including CR-005); the source SRS approval metadata must be reconciled separately.
 
 | SRS reference | Required behavior / constraint | Lesson contribution |
 | --- | --- | --- |
@@ -158,7 +162,7 @@ Final CEMS stabilization integrates the previously implemented functional workfl
 
 ## SRS acceptance and operational readiness
 
-The approved **SRS v1.3.3** remains the acceptance baseline for its named requirements and `AC-001`–`AC-013`. The proposed SRS v1.4.0 adds an Administrator pagination clarification; track its change approval separately. CEMS also needs operating decisions for request throttling, database principals, authentication-key storage, backup restoration, retention, incident ownership and dependency maintenance. Record those in a **production-readiness register** alongside SRS traceability rather than assigning them invented SRS identifiers.
+The instructor-approved **SRS v1.4.0**, including CR-005, is the acceptance baseline for its named requirements and `AC-001`–`AC-013`. It specifies bounded Administrator Event pagination and the separate, composable Organizer/Administrator roles; synchronize the SRS document-control metadata with this approval decision. CEMS also needs operating decisions for request throttling, database principals, authentication-key storage, backup restoration, retention, incident ownership and dependency maintenance. Record those in a **production-readiness register** alongside SRS traceability rather than assigning them invented SRS identifiers.
 
 | Engineering concern | Existing SRS relationship | Additional operational decision |
 | --- | --- | --- |
@@ -994,6 +998,352 @@ review code and test evidence → approve artifact and checksum
 ```
 
 If a required infrastructure authority or recovery approval remains unresolved, record its named owner and planned resolution in the operational control register before the promotion decision.
+
+
+## Implement GitHub Actions CI and gated CD
+
+The existing release checklist distinguishes building, testing, publishing, deploying, and verifying. In this checkpoint, make those boundaries **executable**. The two workflows below use the inherited `net10.0` solution and its disposable SQL Server/LocalDB test fixture; they do not introduce a second application or replace the existing database migration review.
+
+**Learning outcomes:** Trace what triggers each workflow; interpret a failing relational test; distinguish a tested Release package from a running application; show why a failing CI job prevents deployment; and identify who may deploy, change SQL schema, or read secrets. The published application must be the same source revision validated by CI.
+
+### Check the repository and run the baseline locally
+
+From the solution root, verify the inherited structure and run the full suite **before** adding a workflow:
+
+```cmd
+dotnet --version
+dotnet restore .\CampusEvents.slnx
+dotnet build .\CampusEvents.slnx -c Release --no-restore
+dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj -c Release --no-build
+```
+
+The expected solution layout is `CampusEvents.slnx`, `src/CampusEvents/CampusEvents.csproj`, and `tests/CampusEvents.Tests/CampusEvents.Tests.csproj`. The tests create GUID-named **disposable** relational databases; on Windows they use SQL Server LocalDB unless the explicitly approved `CEMS_TEST_SQLSERVER` connection to `master` is configured. **Never** point that variable at a live application database. Record actual passing/failing results rather than claiming that authored tests have run.
+
+### Add the reusable GitHub Actions CI workflow
+
+Create **`.github/workflows/cems-ci.yml`** and paste the complete file below. GitHub YAML indentation must use spaces; do not replace these with tab characters. A pull request to `main` runs the CI job directly; the CD workflow invokes the same CI job after a push to `main`. `workflow_dispatch` permits a manually requested test run.
+
+```yaml
+# CEMS Lesson 09: CI quality gate and reusable Release build.
+# PRs run this directly; the deployment workflow invokes it again on main.
+name: CEMS CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-publish:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Start SQL Server LocalDB for isolated CEMS tests
+        shell: pwsh
+        run: |
+          $cmd = Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue
+          $exe = if ($cmd) { $cmd.Source } else { $null }
+          if (-not $exe) {
+            $exe = Get-ChildItem 'C:\Program Files\Microsoft SQL Server' -Filter SqlLocalDB.exe -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $exe) {
+            throw 'SQL Server LocalDB is unavailable on this runner. Use an approved runner image with LocalDB; never skip the relational tests.'
+          }
+          & $exe info MSSQLLocalDB 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            & $exe create MSSQLLocalDB
+            if ($LASTEXITCODE -ne 0) { throw 'LocalDB instance creation failed.' }
+          }
+          & $exe start MSSQLLocalDB
+          if ($LASTEXITCODE -ne 0) { throw 'LocalDB instance startup failed.' }
+          & $exe info MSSQLLocalDB
+
+      - name: Restore solution
+        run: dotnet restore .\CampusEvents.slnx
+
+      - name: Build Release
+        run: dotnet build .\CampusEvents.slnx -c Release --no-restore
+
+      - name: Run real SQL Server relational and HTTP tests
+        run: dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj -c Release --no-build --logger 'trx;LogFileName=CemsCi.trx' --results-directory .\test-results
+
+      - name: Upload test-results evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cems-test-results-${{ github.run_id }}
+          path: test-results/*.trx
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish the checked Release revision
+        run: dotnet publish .\src\CampusEvents\CampusEvents.csproj -c Release --no-build -o .\publish
+
+      - name: Package Release artifact and record SHA-256
+        shell: pwsh
+        run: |
+          Compress-Archive -Path .\publish\* -DestinationPath .\cems-release.zip -Force
+          $digest = (Get-FileHash .\cems-release.zip -Algorithm SHA256).Hash
+          "Build commit: $env:GITHUB_SHA" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "Release ZIP SHA-256: $digest" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          Write-Host "Release ZIP SHA-256: $digest"
+
+      - name: Upload Release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cems-release-${{ github.sha }}
+          path: cems-release.zip
+          if-no-files-found: error
+          retention-days: 14
+```
+
+**Why this workflow is intentionally specific to CEMS:** The Windows runner runs real SQL Server LocalDB-backed tests, not an in-memory EF substitute. It checks out the source, installs .NET 10, restores, builds in Release, tests, and produces a ZIP and checksum. Any failed step stops the job; the Release artifact is not uploaded as successful deployment input after a failed test. The test TRX artifact is retained even when a test fails. If LocalDB becomes unavailable on a newer runner image, diagnose or deliberately change the runner instead of skipping the database tests.
+
+### Add the Azure deployment workflow with a CI prerequisite
+
+Create **`.github/workflows/cems-deploy-azure.yml`** and paste this file. The Azure account, Web App, GitHub OIDC trust, and repository settings are configured in the next subsection. Do **not** enable the deployment workflow against an unknown subscription or database.
+
+```yaml
+# CEMS Lesson 09: gated CI followed by OIDC deployment to Azure App Service.
+# Assumes GitHub -> Azure OIDC federation scoped to main (Deployment Center).
+name: CEMS Azure Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/cems-ci.yml
+    permissions:
+      contents: read
+
+  deploy:
+    name: Deploy tested Release ZIP
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download exactly the artifact produced by CI
+        uses: actions/download-artifact@v4
+        with:
+          name: cems-release-${{ github.sha }}
+          path: deploy_package
+
+      - name: Authenticate to Azure with OpenID Connect
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy the tested ZIP to Windows App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: ./deploy_package/cems-release.zip
+
+      - name: Verify live HTTPS catalog responds successfully
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --location \
+            --retry 8 --retry-delay 10 --retry-connrefused --max-time 35 \
+            "https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/Events" \
+            --output /dev/null
+          echo "Live deployed URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+```
+
+The `ci` job is a **required dependency** of `deploy`. On a push to `main`, CI must succeed before the deployment job can download the **same run's, same commit's** ZIP. The deployment job requests `id-token: write` only where needed and authenticates to Azure with short-lived OpenID Connect (OIDC) credentials; there is no stored Azure client password or publish-profile secret. It deploys to Windows App Service and makes a bounded HTTPS GET to `/Events`. A successful HTTP smoke test does not replace the later authenticated, database-backed acceptance checks.
+
+> **Federated identity binding:** This example deliberately does **not** declare a GitHub `environment:` on the deploy job. Its Azure trust must allow the **`main` branch** with the **exact OIDC subject format issued by GitHub**. Older repositories may use `repo:OWNER/REPO:ref:refs/heads/main`; repositories created, renamed, or transferred after July 15, 2026 use immutable numeric owner/repository identifiers in the `sub` claim by default (for example `repo:OWNER@123/REPO@456:ref:refs/heads/main`). The Azure federated credential must match the real issued claim. Let Deployment Center configure it where possible rather than guessing the subject. If you later add an environment such as `production`, create or update the matching Azure federated credential (an environment subject **using the repository's actual name-based or immutable-ID format**) and GitHub environment rules first; otherwise OIDC login fails with a subject mismatch. A required reviewer/environment gate is an advanced improvement, not an unannounced prerequisite of this baseline.
+
+### Verify failure gates, permissions, and evidence
+
+1. Commit the two YAML files to a feature branch and open a pull request targeting `main`. In GitHub **Actions**, open **CEMS CI** and inspect the restore, Release build, real SQL Server test, package, and SHA-256 steps. Do not merge until they pass.
+2. Confirm the GitHub repository has Actions enabled. Where available, enable a branch rule/ruleset requiring the **CEMS CI** status before merging to `main`; note that feature availability may depend on repository visibility and plan.
+3. After Azure is configured, merge to `main`. GitHub runs **CEMS Azure Deploy**, calls the same CI job, and deploys only if it passed. View the **deployed commit**, workflow run, test artifact, Release ZIP hash, and HTTP smoke-test summary.
+4. In a **disposable feature branch**, make a test assertion fail intentionally and open a pull request. Verify CI fails. Do not merge this deliberately defective change; restore the assertion in a follow-up commit and confirm CI passes.
+5. Record the workflow URL, commit SHA, test counts, release digest, deployment run, target URL, and actual verification status in `docs/Project1-Traceability.md` and `docs/Operations-SOP.md`. Do not commit ZIPs, database files, tokens, credentials, unredacted request bodies, or participant data.
+
+**Security boundary:** Pull-request CI must never have Azure credentials. The provided deployment workflow runs only from `main` and is the only job with OIDC token permission. The automation deploys application files only; **it does not execute `dotnet ef database update` with the web app's identity**. Migration remains a separately reviewed, explicitly authorized operation, as required by the existing release SOP.
+
+## Deploy CEMS using Azure for Students and Azure SQL Database
+
+This portal-first, classroom-scale path deploys the **existing ASP.NET Core MVC/Razor, EF Core, SQL Server, and Identity** application. Verify every resource's subscription, region, price, identity, and live results. Azure can change menu labels and available SKUs; use the referenced Microsoft documentation when the portal differs. **Do not treat the $100 student credit as proof that a resource is free.** This procedure is intended for the full **Azure for Students** offer, not **Azure for Students Starter**.
+
+### Step 1 — Enroll in the correct student subscription
+
+1. Open [Azure for Students](https://azure.microsoft.com/free/students/), select **Start free**, and authenticate/verify with an eligible institutional identity. Microsoft currently lists **$100 credit for 12 months**, no credit card required, and student-verification requirements. Eligibility decisions belong to Microsoft, not the course.
+2. Open [Azure portal](https://portal.azure.com). Search **Subscriptions** and confirm the displayed **Subscription name** is **Azure for Students**, its status is active, and its subscription ID is recorded **privately**. Do not mistake **Azure for Students Starter** for the full offer.
+3. In **Cost Management + Billing** / **Cost Management**, inspect available credit and create a small budget with alerts, such as $5 and $10, when your subscription permits it. Alerts are warnings, **not** a hard spending cap. Only create instructor-approved resources. [Budget guidance](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets).
+4. Decide on a supported region for **both** Web App and Azure SQL (for example, a U.S. region available to the student's subscription). **Region and pricing options are not guaranteed**. Record the choice and approved cost before creation.
+
+### Step 2 — Create one resource group
+
+1. In the Azure portal search, enter **Resource groups** → **Create**.
+2. Select the **Azure for Students** subscription, use a distinctive name such as `rg-cems-<student-alias>`, select the approved region, and choose **Review + create** → **Create**.
+3. Keep the application, App Service plan, SQL logical server, and SQL database in this group for simple inventory and controlled teardown. Confirm the subscription on every resource wizard; the portal can retain a previously selected subscription.
+
+### Step 3 — Create Azure SQL logical server and the free database
+
+1. Search **SQL databases** → **Create**. Choose the student subscription and the CEMS resource group. Set **Database name** to `cemsdb` (or another unambiguous name). Do not select SQL Managed Instance or a SQL Server virtual machine.
+2. For **Server**, select **Create new**. Supply a globally unique lowercase SQL logical server name, the approved region, **SQL authentication** for this teaching path, an administrator login that is **not** `sa` and is **not** an application account, and a strong private password. Record the server's final FQDN, such as `<sql-server>.database.windows.net`. Keep these administrator credentials outside GitHub and outside recordings.
+3. In **Compute + storage**, select the displayed **Free offer / Free database** option when eligible. Verify **General Purpose, serverless**, a limit of **100,000 vCore-seconds, 32 GB data, and 32 GB backup per database per month**, and choose **Auto-pause the database until next month** when the free allowance is exhausted. Do **not** select **Continue using database for additional charges** for this assignment.
+4. If the portal **does not display a genuine free offer** for the selected subscription, **stop** and obtain an instructor-approved fallback; do not silently create Basic, Standard, Hyperscale, or ordinary billable serverless SQL. The free-offer CLI equivalent includes `--use-free-limit true --free-limit-exhaustion-behavior AutoPause`; omitting `--use-free-limit` creates a billable database. Azure for Students **Starter** is explicitly excluded from the SQL free offer. The regular **Azure for Students** account is a separate offer, but eligibility must still be confirmed in the create wizard.
+5. On **Networking**, prefer **Public endpoint** with **Selected networks** and only approved firewall rules for this low-cost educational configuration. Do **not** broadly enable **Allow Azure services and resources to access this server** by default; this permits traffic from much more than your own web app. Leave optional paid services (such as additional advanced threat-protection tiers, monitoring workspaces, geo-redundant add-ons, and other separately priced features) disabled unless explicitly required and budgeted.
+6. Under **Additional settings**, select an empty database (not an unrelated sample). Inspect **Review + create** carefully, including cost/free-offer status, region, limits, and subscription. Create the database; open its **Overview** and record the logical server name and the free-offer choice (never credentials).
+
+**Free-tier caveat:** The free Azure SQL database can auto-pause due to inactivity and can become **unavailable until the next calendar month** if its monthly free allocation is exhausted. The free offer has no production SLA and is intended for proof-of-concept workloads. Do not enable billable overages merely to rescue a demonstration; notify the instructor early if your resource becomes unavailable.
+
+### Step 4 — Configure restrictive SQL network access
+
+1. Open the **SQL server** resource associated with the database → **Networking** → **Public access**. Select **Selected networks**. Use **Add your client IPv4 address** to allow the specific public IP of the machine that performs the reviewed migration. Save the rule. The client IP can change on school/home networks.
+2. After creating the Web App in Step 6, return here and add the Web App's **current outbound IPv4 addresses** (find them in Web App → **Properties**, or use the documented `outboundIpAddresses` property). Save each required IP-specific firewall rule so the hosted app can reach Azure SQL.
+3. Keep the firewall closed to arbitrary Internet sources. App Service outbound IP sets can change when resources or plans change; connection failures after those changes require a fresh inspection. F1 does not supply the more expensive private-network design used by many production installations.
+4. SQL connections normally use TCP **1433** with TLS encryption. If campus networking blocks outbound 1433, use an instructor-approved network instead of disabling TLS, setting `TrustServerCertificate=True`, or adding public `0.0.0.0` firewall access.
+
+### Step 5 — Provision a limited CEMS SQL runtime identity and apply migrations
+
+**Before the first application deployment**, the Azure SQL schema must match the accepted EF Core migrations. The existing Lesson 09 migration SOP has the authoritative backup, target confirmation, approval and recovery steps; **do not** run automated production migrations in the HTTP process or GitHub deploy job.
+
+1. From the existing code, generate an **idempotent migration script** for review (use the local terminal from the solution root):
+
+```cmd
+dotnet ef migrations script --idempotent --project .\src\CampusEvents\CampusEvents.csproj ^
+	--startup-project .\src\CampusEvents\CampusEvents.csproj -o .\artifacts\cems-idempotent.sql
+```
+
+2. Review the tables, Identity schema, indices, foreign keys, and the target `__EFMigrationsHistory`. Apply the reviewed migrations with the separately approved **SQL administrator/migrator identity** through the established local EF CLI or instructor deployment procedure. A private, temporary `ConnectionStrings__DefaultConnection` value pointing to the verified Azure SQL database may be supplied to the migration process. **Never display that value in the demonstration, commit it, send it to GitHub Actions, or run the tests against this database.** Remove the temporary setting after migration. If using the existing EF command, run it from the solution root **only after the approval and database identity checks**:
+
+```cmd
+dotnet ef database update --project .\src\CampusEvents\CampusEvents.csproj ^
+	--startup-project .\src\CampusEvents\CampusEvents.csproj -- --environment Production
+```
+
+3. Using the Azure SQL **Query editor** or an instructor-approved SQL client while authenticated as the SQL administrator, create a **contained database user** solely for CEMS runtime reads/writes. The following is illustrative SQL; generate the runtime password privately and execute it only in the verified `cemsdb` database:
+
+```sql
+CREATE USER [cems_runtime] WITH PASSWORD = '<unique-strong-runtime-password>';
+ALTER ROLE db_datareader ADD MEMBER [cems_runtime];
+ALTER ROLE db_datawriter ADD MEMBER [cems_runtime];
+```
+
+4. The CEMS web app uses this **runtime-only database user**, not the SQL logical server administrator. The runtime user must not receive `db_owner`, schema DDL, server administration privileges, or production migration access. Confirm the permissions against actual runtime queries. A student demonstration may bootstrap the schema using the SQL logical server administrator under instructor supervision, but the running application must not retain those credentials.
+5. The application must have an instructor-approved way to initialize a real Administrator account in the hosted environment; the Development-only seeder from Lesson 04 is **not** a production bootstrap plan. Do not turn on Development seed credentials in Production or expose an unprotected administrator-creation endpoint. If no safe bootstrap mechanism exists, document the blocker and obtain the course-approved procedure before testing UC-007/UC-008.
+
+### Step 6 — Create the ASP.NET Core 10 Windows Web App on Free F1
+
+1. Search **App Services** → **Create** → **Web App**. Set the correct subscription, existing resource group, and a globally unique app name such as `cems-<student-alias>-<suffix>`; the default public URL becomes `https://<app-name>.azurewebsites.net`.
+2. Select **Publish: Code**, **Runtime stack: .NET 10 (LTS)**, **Operating system: Windows**, and the approved region. Use the existing code's **`net10.0`** target; do not select .NET Framework 4.x or Linux by accident.
+3. Under **App Service Plan**, create or select a **Windows Free F1** plan. Confirm the **Review + create** summary actually says **Free F1** with no recurring plan charge. If F1 is unavailable due to region, quota, or subscription restrictions, **stop** and ask for an approved region or host. Do not accept a default paid Basic/Standard/Premium plan.
+4. Do not automatically enable paid Application Insights / Log Analytics or unrelated add-ons. Create the Web App and open its **Overview**. Its built-in `azurewebsites.net` HTTPS endpoint is sufficient for this assignment. **HTTPS Only** must be enabled in App Service configuration.
+5. Free F1 is a shared-resource learning plan with CPU/time quotas and cold starts; it is not a production SLA. Do not enable paid features merely to eliminate a startup delay. Record the F1 quota/region and ensure the app is available when grading occurs.
+
+### Step 7 — Set production application configuration in App Service, not GitHub
+
+Open the Web App → **Settings → Environment variables → App settings** (the portal label may differ slightly). Create or confirm:
+
+| App-setting name | Value / rule |
+| --- | --- |
+| `ASPNETCORE_ENVIRONMENT` | `Production` |
+| `ConnectionStrings__DefaultConnection` | Azure SQL **runtime** connection string shown below, supplied privately |
+| Existing application-required settings | Only nonsecret, reviewed Production values established by Lessons 01–09 |
+
+Use a runtime connection-string form like:
+
+```text
+Server=tcp:<sql-server>.database.windows.net,1433;Initial Catalog=cemsdb;User ID=cems_runtime;Password=<runtime-password>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;
+```
+
+`ConnectionStrings__DefaultConnection` is the double-underscore environment-variable form consumed by ASP.NET Core's `GetConnectionString("DefaultConnection")`; **do not** accidentally name it `DefaultConnection` alone. Store it in Azure App Service **App settings**, not a committed `appsettings.Production.json` or GitHub repository secret. If using the App Service **Connection strings** tab instead, name the entry `DefaultConnection`, select **SQLAzure**, and verify the ASP.NET Core configuration provider resolves it; use one convention consistently. Save/Apply the settings and allow the host to restart.
+
+This classroom baseline uses a limited SQL-authenticated runtime user to make the deployment steps reproducible. For higher-assurance production hosting, prefer managed identity plus Azure SQL Microsoft Entra authorization/Key Vault, after providing students a separate guided prerequisite lesson. Treat App Service configuration readers as privileged: values are encrypted in the platform but still readable to authorized operators.
+
+### Step 8 — Configure passwordless GitHub-to-Azure deployment in Deployment Center
+
+1. Ensure the student owns the GitHub repository, the default branch is `main`, and both workflow files are committed. GitHub repo → **Settings → Actions → General** must permit the course's approved actions and workflow execution.
+2. In the Azure Web App open **Deployment Center**. Choose **Source: GitHub**, authorize the correct GitHub account, select the repository, choose branch `main`, and select **Build provider: GitHub Actions**.
+3. Under **Authentication**, choose **User-assigned identity (OpenID Connect)** (recommended) rather than **Basic authentication / publish profile**. If the Azure portal permits the operation, its Deployment Center creates the required Azure user-assigned identity, federated trust, scoped Web App authorization, and GitHub configuration. **This step can require Azure role-assignment permissions; if access is denied, ask the instructor instead of switching to subscription-wide Contributor or storing an Azure client secret.**
+4. Save the Deployment Center connection. Azure may generate an initial GitHub workflow that deploys **without the CEMS SQL integration tests**. Before using it for assessment, remove/disable that generated workflow after verifying the identity was configured, leaving **only the provided** `cems-ci.yml` and `cems-deploy-azure.yml` as active pipelines for this project.
+5. In GitHub → repository **Settings → Secrets and variables → Actions**, verify these repository **secrets** exist (the portal may create them automatically): `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`. These identify the OIDC user-assigned identity and Azure subscription; **no `AZURE_CLIENT_SECRET` or publish profile is used**. Do not print the values in logs or videos. In the **Variables** tab, create `AZURE_WEBAPP_NAME` with exactly the Web App resource name, not its URL.
+6. Confirm the federated credential trusts exactly the intended GitHub repository and `main` branch, including **immutable repository/owner IDs** when enabled in GitHub. OIDC identity must have the permission required to **deploy to this Web App**, not subscription-wide Owner. For independently configured identities, Microsoft documents app-scoped **Website Contributor** as a typical role assignment. If `azure/login` reports a federated-credential/subject mismatch, compare repository owner/name, branch and environment subject; don't work around it with a long-lived secret.
+7. Open **Actions → CEMS CI** and run it from the GitHub repository. Open a pull request and confirm the same real tests pass. After reviewing and merging to `main`, inspect **Actions → CEMS Azure Deploy**: CI runs first; only a success triggers OIDC login, ZIP deployment, and HTTPS smoke test. Verify that the artifact's source commit matches the merged commit and that the smoke test uses the Azure URL, not `localhost`.
+
+### Step 9 — Demonstrate persistence and access boundaries on the deployed URL
+
+Use approved, non-sensitive **disposable** test accounts and Events. Record the URL, commit SHA, successful CI/CD run URL, database schema version, and observed results. Check these in this order:
+
+- [ ] Open `https://<app-name>.azurewebsites.net/Events` in a fresh browser or device. Verify HTTPS and visible public Published/upcoming Events; search, Category filtering, and 10/25/50 paging remain correct.
+- [ ] Exercise Participant register/login, one successful Registration, and `My Registrations`. Refresh; verify the registration/remaining-capacity change persisted.
+- [ ] Verify an ordinary Organizer cannot view a foreign owner's roster; verify the explicitly permitted **Organizer+Administrator** read exception and the separate Administrator-only oversight route.
+- [ ] Exercise an authorized Administrator category/role operation and an eligible administrative Event cancellation, preserving the original Event owner; confirm affected rows persist across refresh.
+- [ ] Produce one controlled validation/authorization/capacity refusal and verify neither confidential data nor an unauthorized database change appears.
+- [ ] After an ordinary **redeploy or restart**, recheck a previously persisted Event/Registration. Do not delete the resource group or reset/seed the database to make the demo look successful.
+- [ ] Inspect startup and deployment logs without exposing connection strings, password values, authentication cookies, or participant names/emails. Review error classification and Data Protection/key persistence across the normal host restart.
+
+**Evidence:** Update `docs/Project1-Traceability.md` (`AC-008`, `AC-010`, `AC-012`, UC-001–UC-008), `docs/Operations-SOP.md`, and the assignment's GitHub/YouTube submission fields. The live application must remain accessible during the instructor's evaluation window. A local-only run is not a cloud deployment.
+
+### Step 10 — Diagnose common Azure classroom blockers
+
+| Symptom | Likely cause / safe next step |
+| --- | --- |
+| Azure for Students registration rejected | Verify full student eligibility, institutional email, account/tenant, and prior student-offer use; use Microsoft's education support or instructor-approved fallback. |
+| Only Azure for Students **Starter** shown | Stop: Starter is a different subscription and is excluded from the Azure SQL free offer. |
+| Free SQL option missing or final summary shows a charge | Wrong subscription, offer quota, region/plan, or selection. Do **not** continue without a no-charge or explicitly approved credit-backed plan. |
+| Web App pricing jumps to B1/S1/P1 | Return to **Windows Free F1**; confirm region availability. Free F1 lacks production scaling/always-on guarantees. |
+| GitHub deployment generated a second workflow | Disable/remove the auto-generated workflow after confirming its OIDC identity setup; use the course CI → CD dependency only. |
+| `azure/login` OIDC fails | Missing GitHub secrets, wrong subscription/tenant/client IDs, incorrect `main` branch federated subject (**including the newer immutable-ID claim format**), or missing app-scoped role assignment. |
+| CI fails to connect to SQL Server | Windows LocalDB unavailable/not started or fixture misconfigured; keep relational tests enabled and do not point them at Azure production SQL. |
+| App shows HTTP 500 after successful ZIP deploy | SQL firewall, wrong `ConnectionStrings__DefaultConnection`, schema not migrated, app settings, unsupported runtime, or safe error handling. Inspect redacted logs and target. |
+| Azure SQL login/connect fails | Check selected networks and **all current Web App outbound IPs**, SQL contained-user credentials/roles, TLS and DB name. Do not open the server broadly. |
+| Database free usage exhausted | Auto-pause until next month is expected; notify instructor and use an approved accommodation, not billed overages. |
+| Login lost on redeploy or host restart | Review App Service persistent Data Protection keys, cookie/session configuration, and whether hosting changed instance/slot; keep secrets/keys out of Git. |
+| Database tables disappear after deployment | Stop; inspect target database and migration process. `EnsureDeleted`, reset scripts, or unconditional startup migrations must not be used on persisted production data. |
+
+### Record the release and clean up after grading
+
+Do not confuse the **Azure SQL database administrator**, the **SQL migration operator**, the limited **SQL runtime user**, the **CEMS Administrator role**, and the **GitHub OIDC deployment identity**; those are different authority boundaries. Maintain the Lesson 09 privilege matrix even if the same student operates several identities in a classroom exercise.
+
+After the instructor confirms grading and artifact retention, delete the **single CEMS resource group** using the portal. This removes its managed Web App, plan, SQL server, and database; verify there are no additional billed resources elsewhere, retain the nonsecret workflow and evidence records, and remove unused GitHub OIDC credentials and Azure app-authorizations as appropriate. **Deleting a resource group irreversibly destroys its hosted database unless an approved backup/recovery procedure has been completed.** Do not delete while the live URL is still required for evaluation.
+
+**Current primary references (checked November 23, 2026):**
+
+- [Azure for Students eligibility, $100 credit, and verification](https://learn.microsoft.com/en-us/azure/education-hub/about-azure-for-students)
+- [ASP.NET Core on App Service: Windows, .NET 10, Free F1](https://learn.microsoft.com/en-us/azure/app-service/quickstart-dotnetcore)
+- [Azure SQL Database free-tier creation and CLI safety switches](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier?view=azuresql-db)
+- [Azure SQL free-tier FAQ, student-offer exclusion, and exhaustion behavior](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier-faq?view=azuresql-db)
+- [App Service Deployment Center, GitHub Actions, and OIDC](https://learn.microsoft.com/en-us/azure/app-service/deploy-continuous-deployment)
+- [Azure App Service deployment authentication using OIDC](https://learn.microsoft.com/en-us/azure/app-service/deploy-github-actions)
+- [Azure Login v3: immutable OIDC subject claims and migration](https://github.com/Azure/login#immutable-subject-claims)
+- [Configure Azure App Service environment variables and connection strings](https://learn.microsoft.com/en-us/azure/app-service/configure-common)
+- [Azure SQL firewall and public network access](https://learn.microsoft.com/en-us/azure/azure-sql/database/firewall-configure)
+- [GitHub workflow syntax and permission controls](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+- [Azure App Service Data Protection key-ring behavior](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings?view=aspnetcore-10.0)
+
+**Instructor checkpoint:** Confirm a full Azure for Students test subscription and portal access, SQL free-tier eligibility, usable Windows F1 quota in one region, OIDC provisioning rights, the runner's LocalDB availability, migrations against an approved disposable SQL database, production Administrator bootstrap, and the live `/Events` smoke test **before** telling students this path is friction-free. The YAML files are structurally checked and documented; actual Azure/GitHub workflow execution must still be demonstrated in the instructor's own environment.
 
 # Discussion
 
