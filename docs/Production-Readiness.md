@@ -1,5 +1,17 @@
 # Production readiness — Lesson 09
 
+## Estado actual — 2026-12-01
+
+Destino actual solicitado: Vercel, proyecto campus-events del equipo CEMS, conectado directamente a JJ-Gaby/CampusEvents con acceso limitado al repositorio y preset Container. El contenedor compila la revisión del repositorio; CI conserva las pruebas SQL LocalDB y el artefacto Release. El check CEMS CI debe importarse en Deployment Checks cuando exista su primera ejecución remota; la conexión por sí sola no impone ese bloqueo. No se creó token Vercel. Nuevo intento gratuito en los tres servidores existentes: ProvisioningDisabled en España, Bélgica y Chile. Base SQL, migraciones, conexión runtime y aceptación remota siguen pendientes. Lo siguiente conserva el historial Azure y local.
+
+Reintento SQL por CLI: GP Serverless Gen5, 2 vCores/mínimo 0.5, 32 GB, useFreeLimit=true y AutoPause rechazado con ProvisioningDisabled en España. Verificación posterior: solo master; no se creó base de aplicación ni se habilitaron sobrecargos. App Service quedó en Production, TLS mínimo 1.2 y FTPS deshabilitado. Script idempotente existente revisado, sin aplicar a un destino remoto. No se desplegó CEMS: Steps 3 y 5 requieren oferta SQL gratuita operativa y esquema preparado antes de la primera publicación.
+
+Actualización posterior por Azure CLI: creada `cems-leyra` en Spain Central, plan Windows Free F1 `cems-leyra-f1`, HTTPS Only habilitado. Endpoint de alojamiento: https://cems-leyra.azurewebsites.net (CEMS todavía no desplegado). Identidad `cems-github-deploy` con confianza OIDC limitada al repositorio y rama main, usando IDs inmutables, y Website Contributor solo sobre esta Web App. Configurados los tres secretos GitHub y la variable AZURE_WEBAPP_NAME. CI/CD aún no ejecutado; `cemsproje` contiene únicamente master, sin base de aplicación. El NO-GO de aceptación remota sigue vigente. Las referencias históricas a ausencia de alojamiento/OIDC quedan actualizadas por este registro.
+
+La suscripción Azure for Students ya está activada. Hay servidores lógicos en Chile Central (`cemsproj`), Belgium Central (`cemsproject`) y Spain Central (`cemsproje`); los intentos de crear `cemsdb` gratuita fallaron con ProvisioningDisabled. Los tres firewalls quedaron limitados a la IPv4 cliente autorizada y con la excepción general de servicios Azure desactivada. No se comprobó una base remota creada ni una aplicación desplegada.
+
+NO-GO remoto: faltan base SQL operativa, credencial runtime limitada, esquema migrado, bootstrap Administrator, key ring duradero/compartido, TLS/proxy/cookies y zona/DST verificados. CI/CD remoto y URL funcional siguen sin evidencia. Las menciones históricas de suscripción inexistente quedan actualizadas por este registro.
+
 Fecha de evidencia original: 2026-11-17. Actualización v2.6: 2026-11-30. Alcance: revisión local; **NO-GO para despliegue**. El MD actualizado define Azure App Service Windows y Azure SQL con elegibilidad gratuita verificada. El usuario pidió completar primero el trabajo local; aún no se han configurado suscripción, recursos, zona institucional ni responsables nominales. Los cargos siguientes identifican al responsable que debe designarse; no representan aprobaciones recibidas. Las referencias anteriores a HOST NOT SPECIFIED describen la falta de un destino concreto configurado, no la ausencia de una plataforma en v2.6.
 
 ## Automatización y destino v2.6

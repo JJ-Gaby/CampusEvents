@@ -1,5 +1,13 @@
 # SOP — publicación y cambio de CEMS
 
+## Actualización de destino — 2026-12-01
+
+Destino actual solicitado: Vercel con integración Git directa a JJ-Gaby/CampusEvents, proyecto campus-events (CEMS), preset Container y raíz del repositorio. CI corre en pull requests y main. Vercel vuelve a compilar la revisión mediante Dockerfile.vercel; no consume el ZIP de CI ni aplica migraciones. Requerir CEMS CI en Deployment Checks antes de promoción. El reintento de cemsdb gratuita falló en los tres servidores existentes; no publicar como funcional sin base/esquema, conexión runtime, claves duraderas y aceptación verificadas. Los párrafos Azure siguientes son el historial de ese destino.
+
+Actualización posterior: Azure CLI creó `cems-leyra` en Spain Central con Windows Free F1 y HTTPS Only. Se configuró la identidad OIDC `cems-github-deploy`, limitada a main del repositorio mediante IDs inmutables y Website Contributor solo en esta Web App, junto a los tres secretos y AZURE_WEBAPP_NAME en GitHub. El endpoint de alojamiento es https://cems-leyra.azurewebsites.net; aún no se desplegó CEMS ni se ejecutó CI/CD. El servidor SQL de España solo tiene master. La promoción sigue bloqueada por los pendientes de aplicación/base y aceptación indicados abajo.
+
+La suscripción Azure ya existe; fallaron las bases gratuitas de Chile, Bélgica y España con ProvisioningDisabled. No hay base SQL ni URL remota verificada. Se conserva el procedimiento Azure exigido por Lesson 09. Antes de promover: resolver base SQL, migraciones con autoridad separada y runtime limitado, bootstrap Administrator, claves Data Protection, HTTPS/proxy/cookies y zona/DST. Registrar la ejecución CI/CD y el resultado remoto antes de cerrar AC-012.
+
 Fecha: 2026-11-17. Estado: procedimiento preparado; promoción bloqueada hasta designar operador/aprobador y host. No contiene secretos ni autoriza un despliegue.
 
 1. **Aprobar:** responsable de cambio y revisor confirman commit, evidencia de pruebas, host, ventana y responsables de recuperación. Revisar Project1-Traceability y Production-Readiness; no confundir aprobación del código con autorización sobre un servidor.

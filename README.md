@@ -188,6 +188,7 @@ be tested before claiming full compatibility.
 
 Required handoff and verification records:
 
+- [Capstone requirements traceability matrix](RTM.MD)
 - [Project traceability and acceptance](docs/Project1-Traceability.md)
 - [Production readiness and pending owners](docs/Production-Readiness.md)
 - [Deployment SOP and Release digest](docs/Operations-SOP.md)
@@ -200,25 +201,36 @@ credentials or participant rosters. Audit both projects with `dotnet package
 list --include-transitive --vulnerable` using the appropriate `--project`,
 review compatible fixes, and rebuild/retest before another Release.
 
-## GitHub Actions and Azure handoff — Lesson 9 v2.6
+## GitHub Actions and Vercel deployment
 
-The workflows match the supplied lesson:
+The CI quality gate is retained from Lesson 9. At the user's request, CD now
+targets Vercel instead of the lesson's Azure hosting target.
 
 - [.github/workflows/cems-ci.yml](.github/workflows/cems-ci.yml): pull requests
   to `main`, manual runs and reusable calls restore/build/test on Windows with
   real SQL Server LocalDB, then publish a Release ZIP and SHA-256. TRX evidence
   is retained even if a test fails.
-- [.github/workflows/cems-deploy-azure.yml](.github/workflows/cems-deploy-azure.yml):
-  pushes to `main` and manual runs invoke CI first. Deployment requires CI to
-  succeed and uses that run's artifact for the same commit. Only the deploy job
-  receives OIDC token permission; it deploys to App Service and checks `/Events`.
+- CD uses Vercel's direct GitHub integration. The `campus-events` project in
+  team CEMS is connected to `JJ-Gaby/CampusEvents`, with access limited to that
+  repository. Vercel builds the source revision using `Dockerfile.vercel` and
+  the Container preset; it does not consume CI's ZIP or apply SQL migrations.
+  CI also runs on pushes to `main`, with the check name `CEMS CI`.
 
-Before enabling deployment, configure the verified Azure target and GitHub
-OIDC trust for `main`. Required repository secrets are `AZURE_CLIENT_ID`,
-`AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`; the repository variable is
-`AZURE_WEBAPP_NAME`. No Azure client password or publish profile is used.
+Project: https://vercel.com/cems6/campus-events. Root Directory is the repository
+root and Framework Preset is Container. This direct integration does not require
+a `VERCEL_TOKEN` GitHub secret; no deployment token was created. The earlier
+VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets are unused by this path.
+Vercel's Container Runtime is currently beta. `vercel.json` enables Git deployments.
+After the updated CI workflow has run on GitHub, import its `CEMS CI` check in
+Vercel's Deployment Checks and require it before Production promotion. This gate
+is **not configured yet**: Vercel currently finds no checks on remote `main`.
+The deployment configuration must be present on GitHub before Vercel can build it.
 Configure `ASPNETCORE_ENVIRONMENT=Production` and the private runtime-only
-`ConnectionStrings__DefaultConnection` in App Service. Keep SQL migration
+`ConnectionStrings__DefaultConnection` in Vercel's Production environment.
+Use `PORT=8080` if overriding the container's default environment. Verify the
+deployed `/Events` URL after configuration and deployment; preserve deployment
+protection when testing preview URLs.
+Keep SQL migration
 credentials separate from runtime and GitHub Actions.
 
 Generate the reviewable schema script locally:
@@ -231,9 +243,38 @@ The script is an ignored local artifact; generation does not apply migrations.
 Before remote execution, review the schema and target, establish the limited
 SQL runtime user, restrictive firewall rules, persistent session keys and a
 course-approved Production Administrator bootstrap. Development seeds stay
-disabled in Production. Follow the Azure steps in the supplied Lesson 9 and
+disabled in Production. SQL Server must be externally hosted and reachable from
+Vercel; SQL LocalDB is only for local development/CI. Configure a durable shared
+Data Protection key store before relying on login across container replacements.
+Follow the database steps in the supplied Lesson 9 and
 [Operations SOP](docs/Operations-SOP.md).
 
-GitHub CI success/failure gates, OIDC deployment, the live URL and authenticated
+GitHub CI success/failure gates, Vercel deployment, the live URL and authenticated
 remote persistence checks remain **NOT EXECUTED** until the remote work begins.
-Local test results do not establish that the GitHub runner or Azure target works.
+Local test results do not establish that the GitHub runner or Vercel target works.
+
+## Current Azure status — December 1, 2026
+
+Azure for Students has been activated. Logical servers were created in Chile
+Central, Belgium Central and Spain Central, but their free `cemsdb` creation
+attempts failed with `ProvisioningDisabled`. No successful remote database or
+application deployment has been verified. The earlier statement that no
+subscription was supplied is historical and is superseded by this record.
+Azure remains the original Lesson 9 target; CD has since
+been changed to Vercel's direct Git integration at the user's request. The following records the earlier
+Azure setup, whose resources and GitHub secrets have not been deleted.
+
+Azure CLI subsequently created `cems-leyra` on the Windows Free F1 plan
+`cems-leyra-f1` in Spain Central, with HTTPS Only enabled. Its hosting endpoint
+is https://cems-leyra.azurewebsites.net; CEMS has not been deployed there yet.
+The `cems-github-deploy` identity trusts this repository's immutable OIDC subject
+for `main` and has Website Contributor scoped only to this Web App. All three
+required GitHub Actions secrets and `AZURE_WEBAPP_NAME` are configured.
+GitHub CI/CD execution, the application SQL database and production acceptance
+remain pending; the Spain SQL server currently contains only `master`.
+The CLI retry using General Purpose serverless Gen5 (2 vCores, 0.5 minimum),
+32 GB, `useFreeLimit=true` and `AutoPause` also failed with
+`ProvisioningDisabled`; no application database was created. App Service now
+has `ASPNETCORE_ENVIRONMENT=Production`, minimum TLS 1.2 and FTPS disabled.
+Deployment remains blocked by Lesson 9 Step 3's required free SQL offer and
+Step 5's requirement to apply the schema before the first application deployment.

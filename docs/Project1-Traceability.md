@@ -1,5 +1,11 @@
 # Project 1 — CEMS traceability and acceptance evidence
 
+Matriz de entrega por identificador: [RTM.MD](../RTM.MD). Este archivo conserva la evidencia y los checkpoints fechados de Lesson 09.
+
+Actualización 2026-12-01: Azure for Students activado; fallaron las creaciones gratuitas de cemsdb en Chile, Bélgica y España. AC-012 y evidencia de CI/CD remoto permanecen pendientes. Ver Production-Readiness y README para el estado que sustituye las referencias históricas a ausencia de suscripción o recursos.
+
+Verificación del 2026-12-01: build Release correcto, cero errores/advertencias (14,24 s). RTM.MD contiene los 98 identificadores únicos FR/BR/NFR/AC y UC-001–UC-008; enlaces locales verificados. No se repitió la suite acumulativa: no cambiaron controladores, servicios, modelos ni pruebas. La última ejecución de 141 casos conserva su fecha 2026-11-30.
+
 ## Estados y contexto
 
 PLANNED: programado. DEFERRED: aplazamiento aprobado. PARTIAL: alcance o evidencia incompletos. IMPLEMENTED—UNVERIFIED: código sin comprobación correspondiente. VERIFIED FOR LESSON SLICE: comportamiento local acotado observado. FAILED: comprobación ejecutada que falló.

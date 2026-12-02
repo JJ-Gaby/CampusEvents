@@ -1,8 +1,10 @@
 # CEMS Lesson 09: CI quality gate and reusable Release build.
-# PRs run this directly; the deployment workflow invokes it again on main.
+# Runs for pull requests and main; Vercel builds from the connected repository.
 name: CEMS CI
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -13,6 +15,7 @@ permissions:
 
 jobs:
   build-test-publish:
+    name: CEMS CI
     runs-on: windows-2025
     timeout-minutes: 35
     steps:

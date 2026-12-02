@@ -1,0 +1,11 @@
+**
+!Dockerfile.vercel
+!vercel.json
+!src/
+!src/CampusEvents/
+!src/CampusEvents/**
+src/**/bin/
+src/**/obj/
+**/*.user
+**/*.pfx
+**/*.publishsettings
