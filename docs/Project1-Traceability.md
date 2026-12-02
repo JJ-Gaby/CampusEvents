@@ -69,6 +69,30 @@ accounts were untouched. Evidence: ignored artifacts/hosted-remaining-result.jso
 These are actual hosted HTTP/Identity checks, separate from a complete visual
 browser and keyboard acceptance pass.
 
+Hosted public browser observations (Edge 158.0.4370.45): catalog and Details
+rendered with correct Published status, capacity/current/remaining counts and
+anonymous Login-to-Register guidance. Search-to-Category Tab navigation displayed
+visible focus. Details rendered in DevTools responsive 400 x 800 without normal
+content horizontal overflow. Full per-role browser coverage remains separate.
+
+On that same deployed Details page, DevTools Network with cache disabled showed
+the fingerprinted site.css URL returning 200, approximately 2.0 kB transferred
+for an 8.8 kB decoded resource. Its public response headers showed Brotli (`br`),
+Content-Length 1564, text/css, Cache-Control no-cache, ETag and Last-Modified.
+Re-enabling caching and ordinary reload produced CSS 304 Not Modified with
+377 B transferred, reusing the 8.8 kB resource; favicon was served from disk cache
+with 0 B transferred. This distinguishes conditional revalidation from a direct
+memory/disk CSS hit. No request cookies, authentication headers or private data
+were copied. The earlier HTTP-client gzip measurements describe a different
+negotiated encoding; the isolated cache-busting experiment did not change Azure.
+
+Lesson 10's automated artifact-integrity gate was completed: CI writes
+cems-release.sha256 alongside the ZIP in the same artifact; CD compares the
+downloaded ZIP's SHA-256 before Azure login/deployment. The exact Bash block
+was exercised locally with the downloaded prior Release: the correct checksum
+passed and an intentionally mismatched checksum failed. No Production ZIP or
+running application was altered by that isolated negative check.
+
 Lesson 01's temporary exercises were replayed on detached historical commit
 7d1e8bd in an ignored worktree, not on the current application. Its original
 test passed; an intentionally incorrect expected title failed; restoring the
