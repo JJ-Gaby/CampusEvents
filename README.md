@@ -1,5 +1,43 @@
 # Campus Events Management System (CEMS)
 
+## Current acceptance status — 2026-12-02
+
+CEMS is deployed at https://cems-leyra.azurewebsites.net/Events.
+Main deployment commit: 6e95c4dbec985daf87984cf2e66465d30e53618e.
+The gated CI/CD run completed successfully:
+https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033.
+Its 144 SQL/HTTP tests passed (0 failures/skips, 9m58s); OIDC deployment and
+HTTPS smoke passed. Release ZIP SHA-256:
+B72FDB7DE4344485437019A152616151C432FDBCC424D0C458184290287D51AB.
+
+Initial Administrator provisioning, SQL schema, limited runtime, protected
+connection, narrow firewall and Puerto Rico time are verified. The user approved
+App Service's default persistent key repository for this classroom deployment,
+with its lack of additional Data Protection encryption at rest recorded as a
+limitation. Hosted public HTTP/error/authorization-challenge/static checks passed.
+The separate deliberate CI failure and successful recovery were observed; the
+exercise PR was closed without merging.
+
+Hosted role/workflow writes were exercised using the user-selected verification
+accounts: Identity, Organizer grants, Category rules, ownership, publish, roster
+permissions, registration/duplicate/capacity guards, cancellation and antiforgery.
+The Draft was deleted; a verifier assertion incorrectly matched its success
+notice and was corrected. SQL independently confirmed the deletion and cleanup
+of the Administrator's temporary Organizer membership. Two Events and one
+Registration remained identical after restart. A separate private check confirmed
+that the same Secure/HttpOnly Administrator cookie survived another restart
+without login. No password or cookie value is included in public evidence.
+
+Acceptance remains PARTIAL for full per-role browser/keyboard/viewport coverage
+and remaining manual delivery observations. The authorized hosted performance
+check passed with 500 Events and 2,000 Registrations; see Project1-Traceability. Two browsers were observed locally; that is not full hosted role
+coverage. Monthly cost alerts for the cemsproj resource group are configured
+and verified at USD 5 and USD 10, using the user-approved recipient. These
+notifications are not a spending cap; email delivery has not been tested.
+The final capstone instructions were reviewed; delivery videos are excluded from the current work and have not been supplied.
+Earlier dated checkpoints below are historical, including statements that SQL,
+Administrator provisioning, Azure deployment or CI recovery were still pending.
+
 Course Project #1 — server-rendered ASP.NET Core MVC application.
 
 ## Prerequisites
@@ -8,6 +46,13 @@ Course Project #1 — server-rendered ASP.NET Core MVC application.
 - SQL Server Express LocalDB on Windows (`(localdb)\MSSQLLocalDB`), or an explicitly approved SQL Server endpoint.
 
 ## Run from the solution folder
+
+Clone the public repository and enter its root first:
+
+```cmd
+git clone https://github.com/JJ-Gaby/CampusEvents.git
+cd CampusEvents
+```
 
 ```cmd
 dotnet tool restore
@@ -185,6 +230,42 @@ Browser evidence distinguishes Edge
 from the integrated Chromium client; a second major desktop brand remains to
 be tested before claiming full compatibility.
 
+## Reproduce the Azure deployment
+
+The selected path is Lesson 10's hybrid deployment, using the existing Windows
+App Service and Azure SQL resources. Live catalog:
+[CEMS on Azure](https://cems-leyra.azurewebsites.net/Events).
+
+1. Build and test using the commands above. Provision compatible Azure SQL and
+   Windows App Service resources only after confirming region, subscription and
+   pricing. The current deployment uses Free F1 and the approved SQL Basic fallback.
+2. Apply the committed migrations with separate migration authority. Give the
+   application a limited SQL runtime identity; never place migration credentials
+   in the application's connection setting or run Development seeding there.
+3. In App Service's protected environment settings configure
+   `ASPNETCORE_ENVIRONMENT=Production`,
+   `CampusTimeZoneId=SA Western Standard Time`, and
+   `ConnectionStrings__DefaultConnection` with the runtime credential, encrypted
+   SQL transport and certificate validation. Require HTTPS and TLS 1.2 or later;
+   authorize only the necessary SQL firewall sources. Keep durable Data Protection
+   keys under the approved operator custody.
+4. Configure GitHub-to-Azure OIDC for the actual repository and `main` branch,
+   scoped to the target Web App. Set GitHub secrets `AZURE_CLIENT_ID`,
+   `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, and Actions variable
+   `AZURE_WEBAPP_NAME`. These identifiers/settings do not contain the SQL password.
+5. Merge a reviewed change into `main`, or select **Actions → CEMS Azure Deploy →
+   Run workflow → main**. The workflow restores, builds and tests against isolated
+   SQL LocalDB, publishes a Release ZIP, records its SHA-256 and deploys exactly
+   that same run's artifact only after CI succeeds. It does not apply migrations.
+6. Verify HTTPS `/Events`, authentication and role workflows, generic error
+   handling, logs and persistence after restart. Use the separate initial
+   Administrator utility only for a newly provisioned empty Identity database,
+   following its approved procedure below. Never rerun it to reset existing users.
+
+See the [deployment SOP](docs/Operations-SOP.md) for evidence, rollback boundaries
+and operator checks. Keep credentials, log archives and generated artifacts out
+of Git. Cost alerts warn; they do not stop Azure charges.
+
 Required handoff and verification records:
 
 - [Capstone requirements traceability matrix](RTM.MD)
@@ -201,7 +282,10 @@ credentials or participant rosters. Audit both projects with `dotnet package
 list --include-transitive --vulnerable` using the appropriate `--project`,
 review compatible fixes, and rebuild/retest before another Release.
 
-## Current deployment checkpoint — 2026-12-02
+## Historical deployment preparation checkpoint — 2026-12-02
+
+This checkpoint predates the successful deployment recorded at the top of this
+README. Its pending statements describe that earlier stage.
 
 The user selected Azure App Service to follow Lesson 09. Azure SQL `cemsdb`
 on `cemsproje.database.windows.net` is Online in Spain Central: Basic, 5 DTU,

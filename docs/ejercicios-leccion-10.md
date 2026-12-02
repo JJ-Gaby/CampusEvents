@@ -5,7 +5,7 @@
 | Ruta | Recursos | Aplicación | Límites observados |
 | --- | --- | --- | --- |
 | Manual | Operador configura Azure | Operador publica el ZIP probado | Facilita entender cada paso; requiere registrar revisión, hash y resultado. |
-| Híbrida, seleccionada | Recursos existentes y migración separada | CI produce el ZIP y CD lo publica mediante OIDC | Se conserva separación entre runtime SQL, migrador y despliegue; ejecución remota pendiente. |
+| Híbrida, seleccionada | Recursos existentes y migración separada | CI produce el ZIP y CD lo publica mediante OIDC | Ejecutada: run 46933952033 correcto; 144 pruebas aprobadas y comprobación HTTPS correcta. |
 | Automatizada | Infraestructura declarativa y configuración revisadas | Pipeline con validación y aprobación | No ejecutada; no se crean recursos adicionales ni identidades con permisos amplios para compararla. |
 | Asistida | Cambios de automatización sujetos a revisión | Pipeline ejecuta cambios aprobados | La generación de archivos no demuestra su ejecución ni autoriza costos o privilegios. |
 
@@ -21,9 +21,10 @@ El fallback Basic quedó Online. Se confirmó una base vacía antes de aplicar l
 cuatro migraciones y se creó cems_runtime sin db_owner ni DDL. El principal
 administrativo no se configura como identidad de la aplicación.
 
-Un GET local del binario Production con ese runtime devuelve Events 200; esto no
-prueba la conectividad desde App Service. La aceptación alojada requiere CI/CD,
-HTTPS real, operaciones de todos los roles y persistencia tras restart.
+El despliegue alojado se verificó mediante el run 46933952033. Los flujos HTTP
+de roles, propiedad, inscripción, capacidad y cancelación se ejecutaron en Azure;
+datos y sesión persistieron tras reiniciar. El recorrido visual completo por rol
+sigue separado de esas comprobaciones HTTP; véase Project1-Traceability.
 
 ## Revisión de un cambio de infraestructura
 
@@ -47,5 +48,7 @@ comprobar configuración/esquema, elegir corrección o binario compatible anteri
 y repetir aceptación. Volver al binario anterior no deshace cambios de datos.
 No eliminar el grupo ni resetear cemsdb para resolver un fallo del despliegue.
 
-El reinicio/redeploy con datos persistidos y los enlaces de ejecución quedan
-pendientes hasta que se realicen. RPO/RTO y retención institucional no se inventan.
+Se verificó el reinicio alojado con dos Events y una Registration sin cambios,
+y la aceptación de la misma cookie Administrator sin iniciar sesión de nuevo.
+Ejecución: https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033.
+RPO/RTO y retención institucional no se inventan.

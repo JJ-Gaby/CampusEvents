@@ -1,6 +1,44 @@
 # Production readiness — Lesson 09
 
-## Current release and deployment status — 2026-12-02
+## Current acceptance status — 2026-12-02
+
+CEMS is deployed at https://cems-leyra.azurewebsites.net/Events.
+Main deployment commit: 6e95c4dbec985daf87984cf2e66465d30e53618e.
+The gated CI/CD run completed successfully:
+https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033.
+Its 144 SQL/HTTP tests passed (0 failures/skips, 9m58s); OIDC deployment and
+HTTPS smoke passed. Release ZIP SHA-256:
+B72FDB7DE4344485437019A152616151C432FDBCC424D0C458184290287D51AB.
+
+Initial Administrator provisioning, SQL schema, limited runtime, protected
+connection, narrow firewall and Puerto Rico time are verified. The user approved
+App Service's default persistent key repository for this classroom deployment,
+with its lack of additional Data Protection encryption at rest recorded as a
+limitation. Hosted public HTTP/error/authorization-challenge/static checks passed.
+The separate deliberate CI failure and successful recovery were observed; the
+exercise PR was closed without merging.
+
+Hosted role/workflow writes were exercised using the user-selected verification
+accounts: Identity, Organizer grants, Category rules, ownership, publish, roster
+permissions, registration/duplicate/capacity guards, cancellation and antiforgery.
+The Draft was deleted; a verifier assertion incorrectly matched its success
+notice and was corrected. SQL independently confirmed the deletion and cleanup
+of the Administrator's temporary Organizer membership. Two Events and one
+Registration remained identical after restart. A separate private check confirmed
+that the same Secure/HttpOnly Administrator cookie survived another restart
+without login. No password or cookie value is included in public evidence.
+
+Acceptance remains PARTIAL for full per-role browser/keyboard/viewport coverage
+and remaining manual delivery observations. The authorized hosted performance
+check passed with 500 Events and 2,000 Registrations; see Project1-Traceability. Two browsers were observed locally; that is not full hosted role
+coverage. Monthly cost alerts for the cemsproj resource group are configured
+and verified at USD 5 and USD 10, using the user-approved recipient. These
+notifications are not a spending cap; email delivery has not been tested.
+The final capstone instructions were reviewed; delivery videos are excluded from the current work and have not been supplied.
+Earlier dated checkpoints below are historical, including statements that SQL,
+Administrator provisioning, Azure deployment or CI recovery were still pending.
+
+## Historical release preparation — 2026-12-02
 
 Baseline: Lesson 09 v4.0.0 and Lesson 10 v2.0.0. The supplied examples are
 adapted to the actual net10.0 application, existing paths and EF Core 10.0.13;
@@ -49,7 +87,7 @@ their original checkpoint and do not override this current status.
 
 ## Historical evidence and original procedures
 
-## Current deployment checkpoint — 2026-12-02
+## Historical deployment preparation — 2026-12-02
 
 The user selected Azure App Service to follow Lesson 09. Azure SQL `cemsdb`
 on `cemsproje.database.windows.net` is Online in Spain Central: Basic, 5 DTU,
@@ -233,3 +271,85 @@ Remote CI was explicitly dispatched after the PR events did not start runs:
 https://github.com/JJ-Gaby/CampusEvents/actions/runs/46932524704 (disposable
 failure gate) and https://github.com/JJ-Gaby/CampusEvents/actions/runs/46932551349
 (lesson-10). Both were observed in progress; final results remain pending.
+
+## Classroom key-ring decision — 2026-12-02
+
+The user explicitly approved the Windows App Service default persistent key
+repository for this F1 classroom delivery, with operator custody and session
+verification after restart. Microsoft documents the default repository as
+%HOME%/ASP.NET/DataProtection-Keys, shared within the app. Data Protection does
+not add encryption at rest for this default Azure repository. This is an
+acknowledged classroom limitation, not an institutional security approval or
+claim of encrypted key files. No paid storage, Key Vault, certificate service,
+slot or alternative key repository was created. Restrict Azure configuration
+and filesystem access to authorized operators; keep keys out of Git and videos.
+Default key rotation is 90 days. Actual persistence and cookie behavior remain
+to be verified after deployment. Do not delete keys merely to clear a login fault.
+
+Reference: https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings?view=aspnetcore-10.0
+
+## Azure deployment observed — 2026-12-02
+
+User-authorized PR #3 merge: 6e95c4dbec985daf87984cf2e66465d30e53618e.
+CEMS Azure Deploy run 46933952033 completed successfully. Its reusable CI passed
+144 tests, 0 failures/skips (9m58s), then produced its own Release ZIP:
+B72FDB7DE4344485437019A152616151C432FDBCC424D0C458184290287D51AB.
+OIDC authentication succeeded, the same run's ZIP deployed to cems-leyra, and the
+workflow HTTPS /Events smoke test passed. No migration ran in CD.
+Run: https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033
+Application: https://cems-leyra.azurewebsites.net/Events
+
+Independent hosted GET verification returned Events/Login/Register 200, generic
+Error 500 with no-store/no-cache and no tested diagnostic disclosures, nonexistent
+Details 404, invalid pageSize 400, and protected Organizer/Administrator/My
+Registrations routes 302 to Login. HSTS is present. Public CSS returns gzip 200
+(1903 transferred content bytes) and ETag conditional GET 304, Cache-Control
+no-cache. These are live HTTP observations, not proof of authenticated role
+workflows or browser cache hits. No role-write or restart acceptance is claimed yet.
+
+Azure SQL short-term retention was observed as 7 days, differential backup
+interval 24 hours. This is configured policy evidence, not a remote restore test.
+No backup tier, retention value or billable resource was changed by that query.
+
+## Hosted workflow and restart verification — 2026-12-02
+
+The user ran the private hosted verifier using the three requested verification
+accounts. Its partial result records successful login, registration, Organizer
+grants, secure/HttpOnly Identity cookie, category creation/duplicate refusal,
+owned Draft create/edit/publish, foreign Edit/roster 404, registration/duplicate/
+capacity guards, owner roster, Administrator-only denial and dual-role exception,
+antiforgery refusal, Participant cancellation and Administrator cancellation.
+The final Draft-deletion assertion falsely matched the deleted title in the
+success notice. The verifier was corrected to inspect Event articles only.
+Independent SQL read verified zero disposable Drafts, two verification Events,
+one Registration, two Organizers and zero Administrators with Organizer.
+The completed checks were not repeated and no duplicate data was created.
+
+At the user's explicit request, cems-leyra was restarted with Azure CLI. A
+before/after comparison of Event IDs, titles, status, owner, capacity/category
+and Registration IDs, Event/User relationships and CreatedAt was identical.
+Two verification Events and one Registration persisted. The hosted catalog
+recovered HTTP 200 with CEMS HTML and persisted Event Details returned 200.
+Private comparison snapshots are ignored artifacts, not committed evidence.
+This verifies data persistence and application recovery. A pre-restart browser
+login cookie was not available for replay, so session-cookie persistence across
+restart remains unverified; SQL row persistence does not prove that property.
+
+## Authentication persistence and invariant review — 2026-12-02
+
+The user privately authenticated the session-only verifier and confirmed one
+restart. Before restart, the Administrator route returned 200 and the Identity
+cookie was Secure/HttpOnly. The Azure CLI restart completed. The same in-memory
+cookie then obtained Administrator route 200 without another login. The verifier
+saved only PASS labels; no password or cookie was persisted for this check.
+Local evidence: artifacts/hosted-session-result.json (ignored).
+
+Read-only SQL invariant review: four applied migrations, zero duplicate
+(UserId,EventId) registrations, zero Events over capacity and zero disposable
+verification Drafts. Repeated hosted public GET/error/authorization/static checks
+passed. Configured SQL backup retention remains 7 days; no remote restore is
+claimed. The cems-monthly-credit resource-group budget was created and read
+back on 2026-12-02: USD 5 monthly, enabled Actual notifications at 100%
+(USD 5) and 200% (USD 10), with the user-approved recipient. Email delivery
+has not been tested. Alerts are not a spending cap. Actual credit balance
+was not inferred from the subscription name or price estimate.

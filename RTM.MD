@@ -4,8 +4,16 @@ Referencia: SRS v1.4.0 y Lessons 01–10 (Lesson 09 v4.0.0 y Lesson 10 v2.0.0). 
 
 Esta matriz enumera cada identificador FR, BR, NFR y AC de la SRS suministrada. La columna Requisito enlaza al texto normativo. Implementación local no significa aceptación productiva completa. La última suite completada del 2026-12-02 aprobó 144/144 casos, sin fallos/omitidos; no se ejecutó otra suite por esta actualización documental.
 
-La evidencia detallada y fechada está en [Project1-Traceability](docs/Project1-Traceability.md) y [requisitos/ejercicios por lección](docs). [Production-Readiness](docs/Production-Readiness.md) y [Operations-SOP](docs/Operations-SOP.md) registran los bloqueos. Lessons 08–09 y la configuración Vercel están publicadas en lesson-09, PR #1 sin fusionar. [CI remoto](https://github.com/JJ-Gaby/CampusEvents/actions/runs/46790534778): 141 aprobadas, 0 fallidas/omitidas; artefactos Release y TRX subidos. El usuario seleccionó Azure App Service el 2026-12-02. cemsdb está Online (Basic, 5 DTU, 2 GB) en Spain Central. El workflow Azure está restaurado localmente; migraciones, runtime limitado y aceptación remota aún pendientes. La evidencia Vercel anterior es histórica.
-
+La evidencia detallada y fechada está en [Project1-Traceability](docs/Project1-Traceability.md).
+[CI/CD Azure](https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033):
+144/144 pruebas, OIDC, despliegue del ZIP del mismo run y smoke HTTPS correctos.
+CEMS: https://cems-leyra.azurewebsites.net/Events. Cuatro migraciones, runtime
+limitado, bootstrap Administrator, conexión protegida y firewall verificados.
+Los flujos HTTP alojados y la persistencia de datos/sesión tras reinicio se
+observaron el 2026-12-02; ver el registro fechado para límites y resultados.
+Los estados locales de la tabla se conservan como evidencia por requisito y
+no sustituyen las verificaciones manuales de navegador/rendimiento pendientes.
+Vercel y los PR #1/#2 son historial; #2 se cerró sin fusionar el defecto deliberado.
 | Requisito SRS | Implementación / artefacto | Evidencia existente | Estado |
 | --- | --- | --- | --- |
 | [BR-AUT-001](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#br-aut-001) | AccountController; Program; Identity; atributos Authorize/ValidateAntiForgeryToken | AuthenticationHttpTests; OrganizerEventHttpTests; HardeningHttpTests; [detalle](docs/Project1-Traceability.md) | IMPLEMENTADO LOCAL; aceptación desplegada pendiente |
@@ -79,8 +87,8 @@ La evidencia detallada y fechada está en [Project1-Traceability](docs/Project1-
 | [NFR-SEC-003](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-sec-003) | AccountController; Program; Identity; atributos Authorize/ValidateAntiForgeryToken | AuthenticationHttpTests; OrganizerEventHttpTests; HardeningHttpTests; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
 | [NFR-SEC-004](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-sec-004) | AccountController; Program; Identity; atributos Authorize/ValidateAntiForgeryToken | AuthenticationHttpTests; OrganizerEventHttpTests; HardeningHttpTests; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
 | [NFR-SEC-005](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-sec-005) | AccountController; Program; Identity; atributos Authorize/ValidateAntiForgeryToken | AuthenticationHttpTests; OrganizerEventHttpTests; HardeningHttpTests; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
-| [NFR-PER-001](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-per-001) | Consultas SQL con Where/OrderBy/Skip/Take; mediciones de 500 Events/2000 Registrations | EventsControllerTests; mediciones locales en Project1-Traceability; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
-| [NFR-PER-002](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-per-002) | Consultas SQL con Where/OrderBy/Skip/Take; mediciones de 500 Events/2000 Registrations | EventsControllerTests; mediciones locales en Project1-Traceability; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
+| [NFR-PER-001](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-per-001) | Consultas SQL con Where/OrderBy/Skip/Take; mediciones de 500 Events/2000 Registrations | EventsControllerTests; mediciones locales y Azure en Project1-Traceability; [detalle](docs/Project1-Traceability.md) | VERIFICADO en Azure: 500 Events / 2.000 Registrations; máximo medido 275,72 ms; ver método en Project1-Traceability |
+| [NFR-PER-002](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-per-002) | Consultas SQL con Where/OrderBy/Skip/Take; mediciones de 500 Events/2000 Registrations | EventsControllerTests; mediciones locales y Azure en Project1-Traceability; [detalle](docs/Project1-Traceability.md) | VERIFICADO: filtros, Count, orden, Skip/Take antes de materialización; pruebas ejecutadas |
 | [NFR-USA-001](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-usa-001) | Razor; formularios semánticos; CSS; navegación y paginación | Comprobaciones parciales de teclado/viewport en requisitos-leccion-08 y Project1-Traceability; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
 | [NFR-USA-002](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-usa-002) | Razor; formularios semánticos; CSS; navegación y paginación | Comprobaciones parciales de teclado/viewport en requisitos-leccion-08 y Project1-Traceability; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
 | [NFR-USA-003](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#nfr-usa-003) | Razor; formularios semánticos; CSS; navegación y paginación | Comprobaciones parciales de teclado/viewport en requisitos-leccion-08 y Project1-Traceability; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
@@ -105,40 +113,46 @@ La evidencia detallada y fechada está en [Project1-Traceability](docs/Project1-
 | [AC-010](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#ac-010) | Aplicación acumulativa y procedimientos de entrega | Matriz AC-001–AC-013 y procedimientos en docs/Project1-Traceability.md; [detalle](docs/Project1-Traceability.md) | IMPLEMENTADO LOCAL; aceptación desplegada pendiente |
 | [AC-011](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#ac-011) | Aplicación acumulativa y procedimientos de entrega | Matriz AC-001–AC-013 y procedimientos en docs/Project1-Traceability.md; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
 | [AC-012](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#ac-012) | Aplicación acumulativa y procedimientos de entrega | Matriz AC-001–AC-013 y procedimientos en docs/Project1-Traceability.md; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
-| [AC-013](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#ac-013) | Aplicación acumulativa y procedimientos de entrega | Matriz AC-001–AC-013 y procedimientos en docs/Project1-Traceability.md; [detalle](docs/Project1-Traceability.md) | PARCIAL: ver límites y pendientes de aceptación |
+| [AC-013](Lessons/Lesson%2000%20-%20Project%201%20-%20Campus%20Events%20Management%20System%20SRS%20v1.4.0.md#ac-013) | Aplicación acumulativa y procedimientos de entrega | Matriz AC-001–AC-013 y procedimientos en docs/Project1-Traceability.md; [detalle](docs/Project1-Traceability.md) | VERIFICADO: README con clone/configuración/migración/run/test y despliegue; clonación y build limpio observados |
 
 
 ## Casos de uso
 
 | Caso | Implementación | Estado |
 | --- | --- | --- |
-| UC-001 | Events.Index/Details: catálogo, búsqueda, filtro y páginas 10/25/50 | Verificado local; demo remota pendiente |
-| UC-002 | Account.Register/Login/Logout; Identity y autorización | Verificado local; configuración de producción pendiente |
-| UC-003 | RegistrationService y Registrations.Register | Verificado local; demo remota pendiente |
-| UC-004 | Registrations.Mine/Cancel | Verificado local; demo remota pendiente |
-| UC-005 | Events.Manage/Create/Edit/Publish/Cancel/Delete | Verificado local; demo remota pendiente |
-| UC-006 | Events.Registrations; propietario y excepción de doble rol | Verificado local; demo remota pendiente |
-| UC-007 | AdminUsers y AdminCategories | Verificado local; Administrator productivo pendiente |
-| UC-008 | Admin.Events/CancelEvent; todos los propietarios/estados | Verificado local; demo remota pendiente |
+| UC-001 | Events.Index/Details: catálogo, búsqueda, filtro y páginas 10/25/50 | Pruebas locales y GET alojados con 500 Events; video excluido de este trabajo |
+| UC-002 | Account.Register/Login/Logout; Identity y autorización | Identity, acceso protegido y cookie verificados en Azure; recorrido visual completo pendiente |
+| UC-003 | RegistrationService y Registrations.Register | Inscripción, duplicado y capacidad verificados por HTTP en Azure |
+| UC-004 | Registrations.Mine/Cancel | Lista, actualización y cancelación verificadas por HTTP en Azure |
+| UC-005 | Events.Manage/Create/Edit/Publish/Cancel/Delete | Escrituras alojadas verificadas; borrado del Draft confirmado por SQL |
+| UC-006 | Events.Registrations; propietario y excepción de doble rol | Propietario permitido, ajeno 404, Administrator-only denegado y doble rol permitido en Azure |
+| UC-007 | AdminUsers y AdminCategories | Administrator, grant/remove Organizer y Category create/edit/delete verificados por HTTP en Azure |
+| UC-008 | Admin.Events/CancelEvent; todos los propietarios/estados | Listado y cancelación ajena verificados en Azure; límites de páginas cubiertos por pruebas locales |
 
-## Pendientes que impiden cerrar la aceptación
+## Verificación alojada y pendientes de aceptación
 
-- AC-008/AC-012: ejecutar el bootstrap Administrator aprobado, CI/CD Azure y los
-  flujos remotos con persistencia tras reinicio. SQL, cuatro migraciones, runtime
-  limitado, conexión protegida y firewall ya están preparados y verificados.
-- AC-010: demostrar fallo deliberado de CI y reparación en rama desechable;
-  conservar evidencia del Release correspondiente al commit desplegado.
-- NFR-SEC-004: verificar cookies, key ring persistente, TLS/proxy y permisos de
-  escritura mediante los flujos alojados reales.
-- NFR-PER-001: completar la medición en el entorno aprobado.
-- NFR-COM-001/002, accesibilidad y AC-011: dos navegadores principales, teclado
-  y tamaños de pantalla en los flujos de todos los roles.
-- Lesson 09 v4.0.0: observaciones de caché, compresión y cache busting del CSS.
-  Gzip/ETag ya observados por HTTP local; faltan Network y caché del navegador.
-- AC-013: instrucciones finales y estados documentales respaldados por CI/CD
-  y aceptación realmente ejecutados. Las evidencias históricas conservan su fecha.
-- Entrega capstone: videos y enlaces de evaluación aún no suministrados;
-  reconfirmar instrucciones finales de entrega cuando se disponga del archivo.
+- CI/CD y artefacto del commit 6e95c4d verificados; fallo deliberado/recuperación
+  demostrados en runs 46932524704 y 46933816218, fuera de main.
+- Flujos HTTP observados: cuentas, roles Organizer, categorías, creación/edición/
+  publicación, propiedad, roster y doble rol, inscripción/duplicado/capacidad,
+  cancelaciones y antiforgery. Borrado del Draft confirmado por SQL; el verificador
+  tuvo una aserción falsa por el aviso de éxito, documentada y corregida.
+- Reinicio: dos Events y una Registration idénticos antes/después. Otra prueba
+  confirmó la misma cookie Administrator aceptada sin nuevo login; Secure/HttpOnly.
+- Pendientes NFR-COM/USA/ACC y AC-011: recorrido manual completo de todos los roles
+  en dos navegadores, teclado y viewports sobre el host real. La observación local
+  Edge/Opera y las pruebas HTTP no sustituyen esos recorridos.
+- NFR-PER-001: medición autorizada completada en Azure con 500 Events y 2.000
+  Registrations, cinco muestras por ruta después de warmup. Máximo medido
+  275,72 ms; objetivo aproximado 2 s. Datos temporales retirados y conteos
+  previos restaurados. Método y límites en Project1-Traceability.
+- Caché/compresión: gzip, ETag/304 y cache busting aislado verificados; completar
+  comparación de caché fría/caliente y tamaños en Network del navegador alojado.
+- Operación: presupuesto mensual del grupo cemsproj verificado con avisos de
+  USD 5 y USD 10 al destinatario aprobado, sin cambiar de plan. No limita gastos.
+  Custodia del key ring predeterminado aceptada para clase con su
+  limitación documentada de cifrado adicional en reposo.
+- Entrega: Capstone Instructions v1.2.0 revisado desde su ruta original.
+  Videos y enlaces no suministrados; excluidos por el usuario de este trabajo.
 
-La política de tiempo de Puerto Rico está configurada y probada localmente;
-queda su comprobación en el host. No se declaran verificados controles sin evidencia.
+No se declara aceptación integral mientras persistan estas verificaciones manuales.
