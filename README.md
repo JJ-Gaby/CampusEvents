@@ -4,8 +4,8 @@ Course Project #1 — server-rendered ASP.NET Core MVC application.
 
 ## Prerequisites
 
-- .NET 10.x SDK
-- SQL Server Express LocalDB on Windows (`(localdb)\MSSQLLocalDB`), or an approved SQL Server endpoint.
+- .NET SDK 10.0.402 (`net10.0`); ASP.NET Core/EF Core 10.0.13.
+- SQL Server Express LocalDB on Windows (`(localdb)\MSSQLLocalDB`), or an explicitly approved SQL Server endpoint.
 
 ## Run from the solution folder
 
@@ -39,8 +39,8 @@ different emails and strong unique passwords outside tracked files. Passwords
 must satisfy the configured minimum of eight characters, uppercase/lowercase
 letters and a digit. Do not copy classroom credentials into source control.
 
-The host must use the institution-approved campus time zone. This local run used
-`SA Western Standard Time` (UTC-04); no institution-wide policy is assumed.
+The application uses the user-specified Puerto Rico campus time zone. The Windows identifier is
+`SA Western Standard Time` (UTC-04, without seasonal daylight-saving changes).
 Stored `DateTime` values represent local wall-clock times. Tests use an explicit
 fixed UTC-04 clock, independently of the machine clock.
 
@@ -126,3 +126,153 @@ Registration and Published Capacity Edit coordinate through SQL Server Event-row
 locks; Draft deletion checks current Registrations. Evidence and required
 exercises are in [docs/requisitos-leccion-07.md](docs/requisitos-leccion-07.md) and
 [docs/ejercicios-leccion-07.md](docs/ejercicios-leccion-07.md).
+
+Lesson 8 adds owned-Event participant oversight, the Organizer+Administrator
+read exception, paginated Administrator Event oversight/cancellation, Organizer
+membership management and Category administration. Apply
+`EnforceCategoryNameUniqueness` with the database-update command above after
+checking existing Category names for conflicts and the 100-character limit.
+Evidence and required exercises are in
+[docs/requisitos-leccion-08.md](docs/requisitos-leccion-08.md) and
+[docs/ejercicios-leccion-08.md](docs/ejercicios-leccion-08.md).
+
+## Final local checkpoint and handoff
+
+Lesson 9 retains the MVC/Razor application and SQL Server fixture. It adds
+generic uncached HTTP 500 responses, a five-POST/minute/IP/route lab limit for
+Login and account creation, metadata-only HTTP diagnostics and bounded security
+events. It coordinates Publish, Organizer/Admin Cancel and Participant Cancel
+with Edit/Register through the same Event-row lock. Identity lockout behavior
+remains unchanged. No new schema migration is required by Lesson 9.
+
+Repository layout: application in `src/CampusEvents`, relational/HTTP tests in
+`tests/CampusEvents.Tests`, supplied lesson references in `Lessons`, and required
+evidence/operational handoff in `docs`. Configure the four Development seed keys
+listed above with your own protected values before running. They are never
+seeded in Production. To run without `--project`, first change directory to
+`src/CampusEvents`, then use `dotnet run`.
+
+Before applying a migration, confirm database identity, current migration
+history, expected pending changes and recovery plan. Never reset an existing
+database to make startup succeed. Runtime SQL permissions and deployment/schema
+permissions must be reviewed separately for the selected host.
+
+Two distinct final-seat evidence procedures are documented: the automated
+isolated competing-request test checks outcomes/final rows; a deliberately held
+SQL Event lock and separate pending request demonstrate actual blocking. See
+[Lesson 7 evidence](docs/requisitos-leccion-07.md). Lesson 9 adds controlled
+cross-workflow lock orders with bounded waits and SQL observation. Run all tests
+using the solution commands above; the fixture requires authorized SQL Server
+and does not substitute InMemory or SQLite.
+
+For a local Release candidate:
+
+```cmd
+dotnet publish src/CampusEvents/CampusEvents.csproj -c Release -o artifacts/CampusEvents-Release
+tar -cf artifacts/CampusEvents-Release.tar -C artifacts/CampusEvents-Release .
+certutil -hashfile artifacts/CampusEvents-Release.tar SHA256
+```
+
+Generated artifacts are ignored. Deployment uses a host-approved protected
+`ConnectionStrings__DefaultConnection`, Production environment, separate
+migration authority, appropriate runtime, persistent protected Data Protection
+keys, HTTPS/trusted-proxy configuration and an approved time-zone/DST policy.
+Lesson 9 v2.6 specifies Windows Azure App Service (.NET 10, Free F1) and Azure
+SQL Database when the subscription is eligible for the free offer. The approved
+Basic credit-backed fallback and current deployment progress are recorded below.
+Local timings and browser samples do not certify the Azure host.
+Browser evidence distinguishes Edge
+from the integrated Chromium client; a second major desktop brand remains to
+be tested before claiming full compatibility.
+
+Required handoff and verification records:
+
+- [Capstone requirements traceability matrix](RTM.MD)
+- [Project traceability and acceptance](docs/Project1-Traceability.md)
+- [Production readiness and pending owners](docs/Production-Readiness.md)
+- [Deployment SOP and Release digest](docs/Operations-SOP.md)
+- [Recovery runbook and incident playbook](docs/Recovery-and-Incident-Response.md)
+- [Lesson 9 exercises](docs/ejercicios-leccion-09.md)
+- [Lesson 10 exercises](docs/ejercicios-leccion-10.md)
+
+HTTP diagnostics log method/path/status/duration only; path identifiers and
+security-event IDs still need restricted access. Never publish logs containing
+credentials or participant rosters. Audit both projects with `dotnet package
+list --include-transitive --vulnerable` using the appropriate `--project`,
+review compatible fixes, and rebuild/retest before another Release.
+
+## Current deployment checkpoint — 2026-12-02
+
+The user selected Azure App Service to follow Lesson 09. Azure SQL `cemsdb`
+on `cemsproje.database.windows.net` is Online in Spain Central: Basic, 5 DTU,
+2 GB, with a portal estimate of USD 4.90/month. This credit-backed fallback
+follows the instructor guidance relayed by the user after the free offer failed.
+The Windows Free F1 Web App is `cems-leyra`:
+https://cems-leyra.azurewebsites.net. CEMS has not yet been deployed there.
+
+The lesson's `.github/workflows/cems-deploy-azure.yml` has been restored locally.
+It calls real-SQL CI, downloads that run's commit-specific Release ZIP, uses
+OIDC scoped to main, deploys the ZIP, and checks HTTPS `/Events`. It does not
+apply migrations. It has not yet been committed, pushed or executed.
+Vercel is no longer the selected application host; its repository deployment
+files have been removed. Its external GitHub integration remains connected.
+
+The user specified Puerto Rico time. `CampusTimeZoneId` is explicitly
+`SA Western Standard Time` (UTC-04, no seasonal daylight-saving changes for
+current campus dates), validated at startup. Application eligibility uses the
+injected UTC clock converted to this configured zone, independently of the host
+zone. Stored wall-clock values are not reinterpreted as UTC or migrated.
+
+On 2026-12-02 the operator verified cemsdb had zero user tables and no migration
+history, then applied all four reviewed migrations with separate administrator
+authority. Latest: 20261116173323_EnforceCategoryNameUniqueness. No sample rows
+or Development accounts were seeded. The separate cems_runtime user is created
+and verified with reader/writer roles, without db_owner, CREATE TABLE or ALTER
+on Events. Next: configure the protected App Service connection and agree
+the initial Production Administrator procedure. Then publish and verify actual
+role workflows, permissions, HTTPS, durable keys and persistence after restart.
+Remote acceptance remains incomplete; no functional deployment is claimed.
+
+Historical dated checkpoints below retain their original execution context.
+This checkpoint supersedes statements that the application database is absent,
+that Vercel is the selected target, or that the time zone is undecided.
+
+Local verification on 2026-12-02: Release build/publish succeeded; 144/144 tests
+passed with 0 failures/skips (9m22s). A local Production process using the limited
+Azure SQL runtime user returned /Events 200 and /Account/Login 200; the generic
+error route returned 500. App Service deployment and remote acceptance remain pending.
+
+## Current lesson references and initial Administrator
+
+The supplied Lesson 09 v4.0.0 covers hardening, CI and Release engineering;
+Lesson 10 v2.0.0 covers cloud deployment and acceptance. Their example paths
+and net11.0 commands are adapted to this repository's actual net10.0 target.
+The selected deployment path is hybrid and reuses the existing Azure resources.
+
+`tools/CampusEvents.AdminBootstrap` is an operator-only initial provisioning
+command, separate from the hosted web application. Its procedure was approved
+by the user on 2026-12-02 and executed successfully; count-only SQL verification
+confirmed one Administrator and no Organizer membership. It requires an empty user table,
+the expected cemsproje/cemsdb schema and verified TLS. It uses Identity to hash
+a newly entered Production password, creates the two application roles and
+assigns only Administrator to the new account in one transaction. It adds no
+sample data, HTTP endpoint, migration or startup seeding.
+
+Build it with `dotnet build tools/CampusEvents.AdminBootstrap -c Release`.
+On Windows, the authorized operator may pass `--credential-file` followed by
+the path to a PSCredential CLIXML encrypted by Windows for that same user and
+computer. Only the local path appears in arguments; the tool decrypts it in
+memory. Alternatively supply `CEMS_BOOTSTRAP_CONNECTION` privately in the
+process environment using migration authority. Run the built console program
+interactively. Do not put the connection value in command arguments,
+tracked files, GitHub Actions or the Web App. The console asks for a new email,
+hidden password, repeated password and explicit confirmation. Existing users
+or an unexpected schema stop the initial-only procedure. Never reuse the
+Development credentials. Record success without copying passwords or email
+addresses into public evidence.
+
+Local static-asset verification after removing unnecessary UseStaticFiles:
+CSS is served by MapStaticAssets, with query fingerprinting from
+asp-append-version, gzip (1919 bytes), Cache-Control no-cache and ETag-based
+304 revalidation. Browser Network/cache and deployed observations remain
+separate checks; no public immutable policy is applied to personalized HTML.
