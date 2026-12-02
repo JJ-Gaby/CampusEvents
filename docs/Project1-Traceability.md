@@ -1,6 +1,94 @@
 # Project 1 — CEMS traceability and acceptance evidence
 
+## Current release and deployment status — 2026-12-02
+
+Baseline: Lesson 09 v4.0.0 and Lesson 10 v2.0.0. The supplied examples are
+adapted to the actual net10.0 application, existing paths and EF Core 10.0.13;
+no framework upgrade or replacement application is required. The selected path
+is hybrid: existing Azure resources and separately reviewed schema preparation,
+then GitHub Actions CI and OIDC application deployment.
+
+- Azure SQL cemsdb is Online on cemsproje in Spain Central: Basic, 5 DTU, 2 GB.
+  The user approved the credit-backed fallback after free provisioning failed;
+  the portal estimate is USD 4.90/month, not a hard USD 5 lifetime limit.
+- Four reviewed migrations are applied; latest is
+  20261116173323_EnforceCategoryNameUniqueness. No Development seeds ran remotely.
+- cems_runtime has reader/writer roles and verified absence of db_owner,
+  CREATE TABLE and ALTER on Events. Its connection is stored only in protected
+  App Service settings. Migration authority is separate.
+- cems-leyra uses Windows Free F1, .NET 10, Production, HTTPS Only, TLS 1.2
+  minimum and disabled FTPS. Its current outbound IPs have single-address SQL
+  firewall rules; broad Allow Azure services is not enabled.
+- Puerto Rico campus time uses validated SA Western Standard Time, independently
+  of the host zone. Three fixed-clock tests cover seasonal offset and exact start.
+- Final local regression passed 144/144 (8m38s), with zero failures/skips,
+  after removing unnecessary static middleware. Release build/publish succeeded.
+- Local Production against the real Azure SQL runtime user: Events/Login 200,
+  generic Error 500; CSS gzip 200 (1919 bytes), ETag revalidation 304. Rendered
+  CSS uses asp-append-version query fingerprinting and observed Cache-Control
+  no-cache. These are HTTP-client observations, not a deployed browser cache test.
+- The operator-only initial Administrator tool is prepared and its procedure is
+  explicitly approved by the user. It is pending private interactive execution;
+  compilation and missing-credential refusal are verified. No public endpoint,
+  startup seeding or automatic privilege grant is added to the web application.
+- Azure CD is prepared locally. No successful CEMS Azure deployment or hosted
+  acceptance is claimed. The existing open PR and remote CI precede these edits.
+- Vercel repository deployment files are removed. Its external GitHub integration
+  remains connected; it is no longer the selected hosting path.
+
+Remaining release evidence: deliberate remote CI failure and repair, final CI
+artifact and checksum, actual Azure CD, all hosted role workflows, runtime writes,
+refresh/restart persistence, cookies/key custody and host diagnostics, two major
+browsers/keyboard/viewports, deployed static-asset and performance observations.
+Institutional retention, recovery objectives and identity governance are recorded
+as unresolved policies, not invented approvals. No videos have been supplied.
+
+The dated material below is historical evidence. Statements about missing SQL,
+Vercel as the current target, old test counts or an undecided time zone describe
+their original checkpoint and do not override this current status.
+
+## Historical evidence and original procedures
+
+## Current deployment checkpoint — 2026-12-02
+
+The user selected Azure App Service to follow Lesson 09. Azure SQL `cemsdb`
+on `cemsproje.database.windows.net` is Online in Spain Central: Basic, 5 DTU,
+2 GB, with a portal estimate of USD 4.90/month. This credit-backed fallback
+follows the instructor guidance relayed by the user after the free offer failed.
+The Windows Free F1 Web App is `cems-leyra`:
+https://cems-leyra.azurewebsites.net. CEMS has not yet been deployed there.
+
+The lesson's `.github/workflows/cems-deploy-azure.yml` has been restored locally.
+It calls real-SQL CI, downloads that run's commit-specific Release ZIP, uses
+OIDC scoped to main, deploys the ZIP, and checks HTTPS `/Events`. It does not
+apply migrations. It has not yet been committed, pushed or executed.
+Previous Vercel records below are historical; Vercel is no longer the selected
+application host. Its existing external integration has not been disconnected.
+
+The user specified Puerto Rico time. `CampusTimeZoneId` is explicitly
+`SA Western Standard Time` (UTC-04, no seasonal daylight-saving changes for
+current campus dates), validated at startup. Application eligibility uses the
+injected UTC clock converted to this configured zone, independently of the host
+zone. Stored wall-clock values are not reinterpreted as UTC or migrated.
+
+On 2026-12-02 the operator verified cemsdb had zero user tables and no migration
+history, then applied all four reviewed migrations with separate administrator
+authority. Latest: 20261116173323_EnforceCategoryNameUniqueness. No sample rows
+or Development accounts were seeded. The separate cems_runtime user is created
+and verified with reader/writer roles, without db_owner, CREATE TABLE or ALTER
+on Events. Next: configure the protected App Service connection and agree
+the initial Production Administrator procedure. Then publish and verify actual
+role workflows, permissions, HTTPS, durable keys and persistence after restart.
+Remote acceptance remains incomplete; no functional deployment is claimed.
+
+Historical dated checkpoints below retain their original execution context.
+This checkpoint supersedes statements that the application database is absent,
+that Vercel is the selected target, or that the time zone is undecided.
+
+
 Matriz de entrega por identificador: [RTM.MD](../RTM.MD). Este archivo conserva la evidencia y los checkpoints fechados de Lesson 09.
+
+Evidencia posterior 2026-12-01: commit 019c31a publicado en lesson-09 y PR #1 abierta. Run GitHub 46790534778 aprobado: 141/141 pruebas, 0 omitidas, 9m39s; Release y TRX subidos. Vercel tiene el check CEMS CI para Production. El contenedor compiló, pero /Events devolvió 500 por DefaultConnection ausente. CI remoto ya verificado; AC-012 continúa parcial por la base y aceptación pendientes. La decisión sobre adaptar a PostgreSQL se aplazó por el usuario.
 
 Actualización 2026-12-01: Azure for Students activado; fallaron las creaciones gratuitas de cemsdb en Chile, Bélgica y España. AC-012 y evidencia de CI/CD remoto permanecen pendientes. Ver Production-Readiness y README para el estado que sustituye las referencias históricas a ausencia de suscripción o recursos.
 
@@ -90,3 +178,33 @@ El usuario indicó completar el trabajo local primero. No se han creado recursos
 Verificación local v2.6: restore correcto, Release build sin warnings/errors, auditoría NuGet directa/transitiva de ambos proyectos sin paquetes vulnerables reportados por NuGet.org, script idempotente generado y revisado, EF sin cambios de modelo pendientes. Ambos YAML coinciden exactamente con sus bloques en el MD. Publicación y smoke HTTPS locales completados; digest, contexto y respuestas en Operations-SOP. La comparación literal con el MD no sustituye una ejecución real en Actions.
 
 Suite acumulada local del 2026-11-30: **141/141 aprobados, cero fallos, cero omitidos, duración 9 min 13 s**. Comando: `dotnet test tests/CampusEvents.Tests/CampusEvents.Tests.csproj -c Release --no-build --logger "trx;LogFileName=CemsLocal.trx" --results-directory test-results`. TRX local ignorado: `test-results/CemsLocal.trx`. SQL Server LocalDB con bases aisladas del fixture; no es un run de GitHub Actions ni una prueba de Azure SQL.
+
+## Lesson 09 v4.0.0 verification — 2026-12-02
+
+Release build/publish passed with zero warnings/errors. Full SQL/HTTP suite:
+144 passed, 0 failed/skipped, 8m38s; local evidence
+`test-results/CemsLesson09Final.trx`. This run includes the explicit campus
+clock and endpoint-based static serving changes; it is distinct from the earlier
+remote 141-test CI checkpoint.
+
+Production local HTTP against Azure SQL with cems_runtime: /Events 200,
+/Account/Login 200, /Home/Error 500. CSS query fingerprint:
+`b-vAu4DeTky0AN4QcCpmvvJkPlO9m0939ZJERX4Di1I`; gzip 1919 bytes,
+Cache-Control no-cache, ETag and conditional GET 304. In an isolated source copy,
+a harmless CSS comment changed its fingerprint to
+`Vv3cOJ2qM-te_uqBGGiiw40NrZiJALuJbQHNLTK18Kw`, gzip 1955 bytes and a
+different ETag. Unchanged favicon content retained its SHA-256. Neither the
+comment nor the isolated build is added to source or deployed. These HTTP-client
+checks do not claim browser memory/disk cache behavior or deployed performance.
+
+CI failure-gate exercise is isolated in draft PR #2:
+https://github.com/JJ-Gaby/CampusEvents/pull/2. Commits 039d748 and 2ad7979
+contain an intentional failing assertion and synchronization respectively.
+No new Actions run has yet been observed; no red/green evidence is claimed.
+The branch must not be merged, and is separate from the Release working tree.
+
+The user approved initial Administrator provisioning. A .NET console program
+reads the Windows-protected credential directly; it does not require changing
+PowerShell execution policy. Its build, missing-credential refusal and empty-email
+refusal after decrypting the credential are verified. Actual account creation
+and subsequent hosted role acceptance remain pending.

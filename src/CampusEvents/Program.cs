@@ -10,7 +10,10 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
-builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+var campusTimeZoneId = builder.Configuration["CampusTimeZoneId"]
+	?? throw new InvalidOperationException("CampusTimeZoneId must be configured.");
+var campusTimeZone = TimeZoneInfo.FindSystemTimeZoneById(campusTimeZoneId);
+builder.Services.AddSingleton<TimeProvider>(new CampusTimeProvider(TimeProvider.System, campusTimeZone));
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
 	?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
@@ -86,7 +89,6 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

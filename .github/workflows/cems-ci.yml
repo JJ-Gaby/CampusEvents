@@ -1,5 +1,5 @@
 # CEMS Lesson 09: CI quality gate and reusable Release build.
-# Runs for pull requests and main; Vercel builds from the connected repository.
+# Runs for pull requests and main; Azure CD reuses the tested Release artifact.
 name: CEMS CI
 
 on:

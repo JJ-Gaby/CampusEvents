@@ -1,10 +1,10 @@
 # CEMS — Requirements Traceability Matrix
 
-Referencia: SRS v1.4.0 y Lessons 01–09 (Lesson 09 v2.6). Corte de evidencia: 2026-12-01.
+Referencia: SRS v1.4.0 y Lessons 01–10 (Lesson 09 v4.0.0 y Lesson 10 v2.0.0). Corte de evidencia: 2026-12-02.
 
-Esta matriz enumera cada identificador FR, BR, NFR y AC de la SRS suministrada. La columna Requisito enlaza al texto normativo. Implementación local no significa aceptación productiva completa. La última suite observada del 2026-11-30 aprobó 141/141 casos, sin fallos/omitidos; no se ejecutó otra suite por esta actualización documental.
+Esta matriz enumera cada identificador FR, BR, NFR y AC de la SRS suministrada. La columna Requisito enlaza al texto normativo. Implementación local no significa aceptación productiva completa. La última suite completada del 2026-12-02 aprobó 144/144 casos, sin fallos/omitidos; no se ejecutó otra suite por esta actualización documental.
 
-La evidencia detallada y fechada está en [Project1-Traceability](docs/Project1-Traceability.md) y [requisitos/ejercicios por lección](docs). [Production-Readiness](docs/Production-Readiness.md) y [Operations-SOP](docs/Operations-SOP.md) registran los bloqueos. El repositorio público sigue pendiente de recibir Lessons 08–09 y los workflows locales.
+La evidencia detallada y fechada está en [Project1-Traceability](docs/Project1-Traceability.md) y [requisitos/ejercicios por lección](docs). [Production-Readiness](docs/Production-Readiness.md) y [Operations-SOP](docs/Operations-SOP.md) registran los bloqueos. Lessons 08–09 y la configuración Vercel están publicadas en lesson-09, PR #1 sin fusionar. [CI remoto](https://github.com/JJ-Gaby/CampusEvents/actions/runs/46790534778): 141 aprobadas, 0 fallidas/omitidas; artefactos Release y TRX subidos. El usuario seleccionó Azure App Service el 2026-12-02. cemsdb está Online (Basic, 5 DTU, 2 GB) en Spain Central. El workflow Azure está restaurado localmente; migraciones, runtime limitado y aceptación remota aún pendientes. La evidencia Vercel anterior es histórica.
 
 | Requisito SRS | Implementación / artefacto | Evidencia existente | Estado |
 | --- | --- | --- | --- |
@@ -123,13 +123,22 @@ La evidencia detallada y fechada está en [Project1-Traceability](docs/Project1-
 
 ## Pendientes que impiden cerrar la aceptación
 
-- AC-008/AC-012: base SQL remota operativa, migraciones revisadas, identidad runtime limitada, bootstrap Administrator y URL funcional. Las bases gratuitas Azure fallaron; despliegue pendiente según el procedimiento de Lesson 09.
-- AC-010/AC-012: workflows presentes localmente; faltan ejecuciones CI/CD remotas, fallo deliberado de CI y recuperación documentada.
-- NFR-SEC-004: secretos/keys persistentes y compartidas, TLS/proxy/cookies y permisos en el host real.
-- NFR-PER-001: mediciones locales existentes; falta verificación en el entorno aprobado.
-- NFR-COM-001/002 y AC-011: acreditar dos navegadores principales y completar tareas de teclado/viewport de todos los roles. El navegador integrado no sustituye una segunda marca.
-- Política horaria: zona/DST aprobada y pruebas con host diferente, según Lesson 09; no se inventa una decisión del profesor.
-- AC-013: README con URL real e instrucciones finales de clone/build/deploy verificadas. Los comandos locales y procedimientos existentes no prueban despliegue.
-- Entrega capstone: dos videos con CC corregidos, demo en URL desplegada y walkthrough con rostro; enlaces verificados en InPrivate. Son entregables de evaluación, no nuevos identificadores SRS.
+- AC-008/AC-012: ejecutar el bootstrap Administrator aprobado, CI/CD Azure y los
+  flujos remotos con persistencia tras reinicio. SQL, cuatro migraciones, runtime
+  limitado, conexión protegida y firewall ya están preparados y verificados.
+- AC-010: demostrar fallo deliberado de CI y reparación en rama desechable;
+  conservar evidencia del Release correspondiente al commit desplegado.
+- NFR-SEC-004: verificar cookies, key ring persistente, TLS/proxy y permisos de
+  escritura mediante los flujos alojados reales.
+- NFR-PER-001: completar la medición en el entorno aprobado.
+- NFR-COM-001/002, accesibilidad y AC-011: dos navegadores principales, teclado
+  y tamaños de pantalla en los flujos de todos los roles.
+- Lesson 09 v4.0.0: observaciones de caché, compresión y cache busting del CSS.
+  Gzip/ETag ya observados por HTTP local; faltan Network y caché del navegador.
+- AC-013: instrucciones finales y estados documentales respaldados por CI/CD
+  y aceptación realmente ejecutados. Las evidencias históricas conservan su fecha.
+- Entrega capstone: videos y enlaces de evaluación aún no suministrados;
+  reconfirmar instrucciones finales de entrega cuando se disponga del archivo.
 
-La matriz está poblada para todos los identificadores; no declara completos los requisitos con evidencia parcial.
+La política de tiempo de Puerto Rico está configurada y probada localmente;
+queda su comprobación en el host. No se declaran verificados controles sin evidencia.

@@ -1,7 +1,7 @@
 # **Project: Campus Events**
-## **Lesson 9 — Hardening, Regression Testing, Deployment, and Midterm Delivery**
+## **Lesson 9 — Hardening, Regression Testing, and Release Engineering**
 
-Revision: 2026.11.23.1 (document version 2.6.0)
+Revision: 2026.11.29.4 (document version 4.0.0)
 
 # Table of Contents
 
@@ -19,6 +19,7 @@ Revision: 2026.11.23.1 (document version 2.6.0)
 	- [Review authorization, anti-forgery, and secret boundaries](#review-authorization-anti-forgery-and-secret-boundaries)
 	- [Define production configuration, database principals, and session-key custody](#define-production-configuration-database-principals-and-session-key-custody)
 	- [Review the catalog, scope-specific queries, and page state](#review-the-catalog-scope-specific-queries-and-page-state)
+	- [Review static asset delivery for production](#review-static-asset-delivery-for-production)
 	- [Audit dependencies and release inputs](#audit-dependencies-and-release-inputs)
 	- [Coordinate Event lifecycle mutations](#coordinate-event-lifecycle-mutations)
 	- [Coordinate participant cancellation with Event edits](#coordinate-participant-cancellation-with-event-edits)
@@ -27,8 +28,10 @@ Revision: 2026.11.23.1 (document version 2.6.0)
 	- [Plan recovery and operational response](#plan-recovery-and-operational-response)
 	- [Finalize the inherited README and repository handoff](#finalize-the-inherited-readme-and-repository-handoff)
 	- [Prepare a Release artifact and an approved deployment handoff](#prepare-a-release-artifact-and-an-approved-deployment-handoff)
-	- [Implement GitHub Actions CI and gated CD](#implement-github-actions-ci-and-gated-cd)
-	- [Deploy CEMS using Azure for Students and Azure SQL Database](#deploy-cems-using-azure-for-students-and-azure-sql-database)
+	- [Implement GitHub Actions CI](#implement-github-actions-ci)
+		- [Check the repository and run the baseline locally](#check-the-repository-and-run-the-baseline-locally)
+		- [Add the reusable GitHub Actions CI workflow](#add-the-reusable-github-actions-ci-workflow)
+		- [Verify the CI failure gate and release evidence](#verify-the-ci-failure-gate-and-release-evidence)
 - [Discussion](#discussion)
 	- [Requirements-driven stabilization and bounded change](#requirements-driven-stabilization-and-bounded-change)
 	- [Requirements traceability and reproducible evidence](#requirements-traceability-and-reproducible-evidence)
@@ -38,6 +41,7 @@ Revision: 2026.11.23.1 (document version 2.6.0)
 	- [Application, deployment, database, and identity authorities](#application-deployment-database-and-identity-authorities)
 	- [Usability, accessibility, and compatibility as system qualities](#usability-accessibility-and-compatibility-as-system-qualities)
 	- [Query efficiency, deterministic retrieval, and performance evidence](#query-efficiency-deterministic-retrieval-and-performance-evidence)
+	- [Static asset delivery and performance trade-offs](#static-asset-delivery-and-performance-trade-offs)
 	- [Regression testing and confidence across verification boundaries](#regression-testing-and-confidence-across-verification-boundaries)
 	- [Secrets, cookies, Data Protection, and host trust](#secrets-cookies-data-protection-and-host-trust)
 	- [Release engineering, configuration, and deployment correctness](#release-engineering-configuration-and-deployment-correctness)
@@ -57,13 +61,12 @@ Revision: 2026.11.23.1 (document version 2.6.0)
 	- [Manual](#manual)
 		- [Local hardening and regression](#local-hardening-and-regression)
 		- [Accessibility, compatibility, and performance](#accessibility-compatibility-and-performance)
-		- [Approved deployment and persistence](#approved-deployment-and-persistence)
+		- [Deployment and persistence handoff](#deployment-and-persistence-handoff)
 		- [Production security and operational readiness review](#production-security-and-operational-readiness-review)
 		- [Verify the production-safe unexpected-error boundary](#verify-the-production-safe-unexpected-error-boundary)
 		- [Review usability, accessibility, and browser compatibility](#review-usability-accessibility-and-browser-compatibility)
 		- [Measure the performance contract in its specified context](#measure-the-performance-contract-in-its-specified-context)
-		- [Deploy and complete the production smoke test](#deploy-and-complete-the-production-smoke-test)
-		- [Rehearse the midterm demonstration and architectural defense](#rehearse-the-midterm-demonstration-and-architectural-defense)
+		- [Verify the Release handoff](#verify-the-release-handoff)
 	- [SRS traceability matrix update with evidence](#srs-traceability-matrix-update-with-evidence)
 		- [Operational control and release-decision record](#operational-control-and-release-decision-record)
 - [Exercises](#exercises)
@@ -88,6 +91,7 @@ Revision: 2026.11.23.1 (document version 2.6.0)
 	- [Production observability and advanced performance diagnosis](#production-observability-and-advanced-performance-diagnosis)
 		- [Logs, metrics, traces, and correlation](#logs-metrics-traces-and-correlation)
 		- [Latency distributions, query plans, and conditional optimization](#latency-distributions-query-plans-and-conditional-optimization)
+		- [Static asset delivery, caching, and compression](#static-asset-delivery-caching-and-compression)
 	- [Threat modeling, abuse prevention, and distributed defenses](#threat-modeling-abuse-prevention-and-distributed-defenses)
 		- [Map CEMS trust boundaries and attack paths](#map-cems-trust-boundaries-and-attack-paths)
 		- [Compare local, distributed and perimeter request limits](#compare-local-distributed-and-perimeter-request-limits)
@@ -110,7 +114,7 @@ Revision: 2026.11.23.1 (document version 2.6.0)
 
 # Review of Last Lesson
 
-Lesson 8 extended CEMS from role-scoped participant and organizer workflows into administrative oversight. You enforced authorization across roles and individual resources, projected current registrations without exposing unrelated participant data, guarded category deletion with relational constraints, and treated a changed role as an authorization-state transition. Its final checkpoint includes the Organizer registration list (with the explicit Organizer-plus-Administrator exception), application-wide Event oversight and cancellation, Organizer role assignment, and case-insensitive Category management.
+In Lesson 8, you extended CEMS with Administrator features. You enforced authorization across roles and individual resources, displayed current registrations without exposing unrelated participant data, protected Category deletion with database constraints, and treated role changes as changes to authorization. Your checkpoint includes the Organizer registration list (including the explicit Organizer-plus-Administrator exception), application-wide Event oversight and cancellation, Organizer role assignment, and case-insensitive Category management.
 
 The accepted solution uses ASP.NET Core MVC/Razor, EF Core with SQL Server, Identity, an injectable `TimeProvider`, and relational and authenticated-HTTP regression tests. Earlier lessons established public search and 10/25/50 pagination, Participant registration with transactional capacity enforcement, and protected Event lifecycle actions. You will stabilize this application, prepare its safe error response and repository handoff, evaluate system qualities, and carry the accepted workflows into the approved release process.
 
@@ -120,8 +124,8 @@ The application now has an additional responsibility: serving CEMS on a real hos
 
 By the end of this lesson, you should be able to:
 
-1. **Evaluate** a completed system against an approved requirements baseline and prioritize narrowly scoped corrections over unnecessary redesign.
-2. **Construct** a defensible trace from a requirement through an implementation artifact to bounded, observed acceptance evidence.
+1. **Evaluate** CEMS against its Software Requirements Specification (SRS) and correct identified problems without unnecessarily redesigning working features.
+2. **Construct** a trace from each requirement to the code that implements it and the observed test results that demonstrate it.
 3. **Analyze** security and failure-handling boundaries, distinguishing expected refusals from unexpected faults and preserving protected data.
 4. **Evaluate** usability, accessibility, compatibility, and data-retrieval behavior using both static inspection and observable user interaction.
 5. **Design and interpret** a regression strategy across component, relational, HTTP, concurrency, and manual verification boundaries.
@@ -134,12 +138,11 @@ By the end of this lesson, you should be able to:
 12. **Evaluate** NuGet dependency advisories, release inputs and artifact provenance, and justify patch or exception decisions.
 13. **Prepare and rehearse** a deployment SOP, outage/recovery runbook and privileged-account incident playbook, using recovery and readiness criteria suitable for the selected host.
 14. **Configure and verify** metadata-only ASP.NET Core HTTP request/response logging, including safe status/duration evidence and sensitive-data exclusions.
-15. **Implement and interpret** GitHub Actions CI with real SQL Server relational tests, a reproducible Release artifact, an enforced failure gate, and authenticated OIDC CD.
-16. **Provision, deploy, and verify** an Azure for Students Web App and Azure SQL deployment while controlling cost, network access, runtime privileges, migrations, and observable acceptance evidence.
+15. **Implement and interpret** GitHub Actions CI with real SQL Server relational tests, a reproducible Release artifact, and an enforced failure gate.
 
 # SRS Requirements and Use Cases
 
-Final CEMS stabilization integrates the previously implemented functional workflows with system-level quality evaluation, release preparation, and acceptance requirements. The requirements below are from the instructor-approved Project 1 SRS, version 1.4.0 (including CR-005); the source SRS approval metadata must be reconciled separately.
+CEMS now contains its required application features. In this lesson, you will verify that they work together correctly, improve security and reliability, and prepare the application for release. Use the approved Project 1 SRS v1.4.0 (including CR-005).
 
 | SRS reference | Required behavior / constraint | Lesson contribution |
 | --- | --- | --- |
@@ -155,14 +158,14 @@ Final CEMS stabilization integrates the previously implemented functional workfl
 | `NFR-COM-001`–`NFR-COM-002` | Support at least two course-current major desktop browsers and usable laptop/mobile-width pages. | Complete browser and viewport checks in the approved environment. |
 | `AC-010` | Executed automated tests cover critical business behavior, including eligibility/capacity and an authorization-sensitive workflow. | Discover and execute the inherited suite, recording the actual test-case counts and outcomes. |
 | `AC-011` | Meet the SRS's required security, usability, accessibility, reliability, and compatibility qualities. | Evaluate the required NFR families through the corresponding security, usability, accessibility, reliability, and compatibility checks. |
-| `AC-012` | Deploy to an instructor-approved environment and demonstrate the required end-to-end workflows there. | Prepare a Release artifact, follow the approved deployment/migration procedure, and perform a deployed smoke test. |
+| `AC-012` | Deploy to an instructor-approved environment and demonstrate the required end-to-end workflows there. | Prepare the tested Release artifact and handoff in Lesson 9; execute deployment and live smoke tests in Lesson 10. |
 | `AC-013` | Document prerequisites, configuration, database preparation, and application/test execution. | Finalize the inherited root `README.md` and maintain a repository traceability record. |
 
-**Final acceptance review:** Preserve the accepted CEMS workflows; complete a safe unexpected-error response; critically assess privilege assignment; coordinate Event lifecycle/participant-cancellation writers with the inherited Event-row lock; review Administrator pagination, authorization, query, and interface quality; update setup and traceability documentation; publish a Release artifact; and verify the application in the applicable local and instructor-approved environments. For final-project acceptance, use observed results for each applicable requirement and acceptance criterion.
+**Release-readiness review:** Preserve the accepted CEMS workflows; complete safe error handling, privilege and concurrency reviews, pagination and interface checks, documentation, and Release publication. Record observed local and CI results. Final deployment acceptance (`AC-012`) remains pending until Lesson 10.
 
 ## SRS acceptance and operational readiness
 
-The instructor-approved **SRS v1.4.0**, including CR-005, is the acceptance baseline for its named requirements and `AC-001`–`AC-013`. It specifies bounded Administrator Event pagination and the separate, composable Organizer/Administrator roles; synchronize the SRS document-control metadata with this approval decision. CEMS also needs operating decisions for request throttling, database principals, authentication-key storage, backup restoration, retention, incident ownership and dependency maintenance. Record those in a **production-readiness register** alongside SRS traceability rather than assigning them invented SRS identifiers.
+Use the approved **SRS v1.4.0**, including CR-005, as the acceptance baseline for its named requirements and `AC-001`–`AC-013`. It specifies bounded Administrator Event pagination and separate, composable Organizer/Administrator roles. Record additional operating decisions for request throttling, database principals, authentication-key storage, backup restoration, retention, incident ownership and dependency maintenance in a **production-readiness register**. This is a record of the decisions and evidence needed to operate CEMS safely. Do not invent SRS identifiers for these controls.
 
 | Engineering concern | Existing SRS relationship | Additional operational decision |
 | --- | --- | --- |
@@ -174,13 +177,26 @@ The instructor-approved **SRS v1.4.0**, including CR-005, is the acceptance base
 
 # Feature Preview
 
+Application **hardening** means improving the security and reliability of an existing application. A **regression** occurs when a change breaks a feature that previously worked. The goal is to catch these problems before packaging CEMS for release.
+
+```mermaid
+flowchart TD
+ A[Browser request] --> B[Authentication and authorization]
+ B --> C[Request validation and business rules]
+ C --> D[Database constraints and transactions]
+ D --> E[Protected CEMS data]
+```
+
+This diagram shows complementary security controls, not the exact middleware execution order. Using multiple controls is called **defense in depth**.
+
+
 Begin with the accepted Lesson 8 dataset: two Organizers owning different future Events, a Participant who can register for an eligible Published Event, and an Administrator who can cancel other Organizers' eligible Events and manage Categories. CEMS already renders a public Published/upcoming catalog with Title/Location search, Category filtering, selectable page sizes of **10, 25, or 50**, preserved criteria, and First/Previous/Next/Last navigation. The Registration service already guards duplicate requests and the final seat; these form the existing application baseline for the final delivery.
 
 A complete final delivery connects those familiar workflows to a controlled operational result. Consider three representative observations:
 
 1. A Visitor selects 25 results per page, combines search with Category, navigates to the last page, and opens Details. The page retains the chosen criteria, and the database returns only the selected Event rows.
 2. A Participant posts a duplicate Registration or an Organizer requests a foreign owned Event. The server returns the established controlled refusal and does not modify protected data. An unrelated unexpected server exception instead reaches a generic error response in a non-Development environment, without disclosing SQL or stack details.
-3. An instructor-approved deployed instance opens with the expected schema and configuration. Its public and protected workflows work against persistent database records; the repository provides the setup instructions, release information, regression results, and evidence needed to judge final acceptance.
+3. GitHub Actions builds and tests the application, then produces a Release ZIP. You can identify the source commit and verify the package checksum. In Lesson 10 you will deploy that package and verify the running application.
 
 **Request-to-acceptance workflow:**
 
@@ -194,7 +210,7 @@ approved SRS requirement
 
 > **Screenshot placeholder — controlled production error response**
 >
-> **Illustration needed:** The existing shared-shell generic error page reached after a temporary instructor-controlled fault in a local non-Development run.
+> **Illustration needed:** The existing shared-shell generic error page reached after a temporary controlled local test fault in a local non-Development run.
 >
 > **Expected visible result:** A clear heading, neutral recovery message, and route back to the Events catalog; no exception text, server path, or connection detail.
 >
@@ -210,7 +226,7 @@ Follow this request-to-operation trail in a local demonstration: account-form re
 
 ## Inspect the inherited solution
 
-Inspect your existing ***Campus Events*** solution before making changes.
+Inspect your existing ***Campus Events*** solution before making changes. The commands use the Cems project names and .NET 11 convention from Lesson 10. Verify your actual solution filename, project paths and TargetFramework before executing them; adjust the examples if your repository differs.
 
 Make sure that you staged and commited the previous lesson:
 
@@ -225,7 +241,7 @@ Otherwise, build, test, run, stage, and commit:
 ```cmd
 dotnet build
 dotnet test
-dotnet run --project src/CampusEvents
+dotnet run --project src/Cems
 git add .
 git commit -m "Lesson 08: Implemented and Verified"
 ```
@@ -237,6 +253,9 @@ git switch -c lesson-09
 ```
 
 ## Initialize the final traceability working record
+
+**Requirements traceability** connects each requirement to the implementation and tests that demonstrate it. Record what you actually observed, not what you expect to happen.
+
 
 The approved SRS provides a requirements traceability matrix and `AC-001` through `AC-013`. Create the repository folder if absent and maintain **`docs/Project1-Traceability.md`**. Carry forward dated records from the Lesson 8 checkpoint with their original provenance. Start with this concise structure:
 
@@ -258,7 +277,7 @@ Place pending procedures in the verification/evidence field and enter their obse
 
 | Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
 | --- | --- | --- | --- | --- |
-| AC-010 | tests/CampusEvents.Tests/ | NOT EXECUTED | IMPLEMENTED—UNVERIFIED | Record discovery, actual result, and date. |
+| AC-010 | tests/Cems.Tests/ | NOT EXECUTED | IMPLEMENTED—UNVERIFIED | Record discovery, actual result, and date. |
 | AC-012 | Release publication; approved host | NOT EXECUTED | PARTIAL | Host, URL, migration, and live smoke evidence pending. |
 
 ## Evidence context
@@ -285,9 +304,14 @@ Use `VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`, `NOT APPLICABLE`, `BLOCKED—HOS
 
 ## Harden the inherited unexpected-error response
 
+An expected refusal, such as an invalid form or a prohibited operation, is different from an unexpected exception. Give users useful feedback for expected refusals and a generic error for unexpected failures. Keep technical diagnostics restricted.
+
+
+**Hardening** means reducing weaknesses in an existing application without changing its required behavior. Start with unexpected errors: users need a useful message, not internal exception details.
+
 A user who submits an invalid form or lacks authorization has encountered an *expected* refusal. A database outage or unhandled application exception is an *unexpected* fault. The latter must not show exception internals to the browser (`NFR-SEC-005`). Lesson 1 established `Views/Shared/Error.cshtml`; use that shared view for the production-safe error response.
 
-First inspect the existing non-Development branch in `src/CampusEvents/Program.cs`:
+First inspect the existing non-Development branch in `src/Cems/Program.cs`:
 
 ```csharp
 if (!app.Environment.IsDevelopment())
@@ -297,7 +321,7 @@ if (!app.Environment.IsDevelopment())
 }
 ```
 
-Retain the inherited middleware ordering and centralize unexpected-fault handling in the configured exception middleware. In `src/CampusEvents/Controllers/HomeController.cs`, inspect the existing `Error()` action. If missing or inappropriate, use this response that requires no fault details from request input and does not cache error content:
+Retain the inherited middleware ordering and centralize unexpected-fault handling in the configured exception middleware. In `src/Cems/Controllers/HomeController.cs`, inspect the existing `Error()` action. If missing or inappropriate, use this response that requires no fault details from request input and does not cache error content:
 
 ```csharp
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
@@ -312,7 +336,7 @@ Preserve the established route and `ErrorViewModel` return type, correcting only
 
 Keep the inherited shared Error view and `ErrorViewModel` in agreement, and render neutral, navigable content:
 
-**File: `src/CampusEvents/Views/Shared/Error.cshtml`**
+**File: `src/Cems/Views/Shared/Error.cshtml`**
 
 ```cshtml
 @model ErrorViewModel
@@ -339,6 +363,11 @@ Keep the controller and shared view consistent on `ErrorViewModel`. An optional 
 
 ## Apply bounded abuse prevention and review account security
 
+A rate limit sets a request budget for a period of time. A fixed window resets the budget at regular intervals; a partition gives a particular client or group its own budget. HTTP 429 means the request exceeded the limit. Identity lockout instead limits repeated failed sign-in attempts for an account.
+
+
+A rate limit controls how many requests a client can make during a period of time. It helps protect account forms from excessive requests; it does not replace authentication or authorization.
+
 CEMS exposes two different public forms: `/Account/Login` authenticates an existing user, while `/Account/Register` creates an account. Both accept requests before the user is authenticated. A password policy protects the quality of stored credentials; it does not limit how many guesses an attacker can submit. The inherited sign-in call currently passes `lockoutOnFailure: false`:
 
 ```csharp
@@ -347,7 +376,7 @@ var result = await _signInManager.PasswordSignInAsync(model.Email, model.Passwor
 
 Use two complementary controls: a request-rate budget at the HTTP boundary and a deliberate Identity account-lockout policy. For the first exercise, create a small, reproducible fixed-window budget for account-form POST requests. **The numbers below are lab values**, chosen to make a limited sequence of test requests observable; an operator selects production limits using traffic patterns, shared campus networks, and a documented abuse policy.
 
-In **`src/CampusEvents/Program.cs`**, add these namespaces:
+In **`src/Cems/Program.cs`**, add these namespaces:
 
 ```csharp
 using Microsoft.AspNetCore.RateLimiting;
@@ -426,9 +455,14 @@ If enabling Identity lockout, configure the threshold and duration intentionally
 
 ## Configure production-safe HTTP request logging
 
+HTTP logging records selected details about requests and responses. An allowlist identifies exactly which fields may be recorded. Keep passwords, cookies, tokens and request bodies out of these logs.
+
+
+HTTP logging records information about requests and responses. Record only the information needed to diagnose problems, such as status codes and duration, rather than passwords or form contents.
+
 ASP.NET Core provides `ILogger` and framework diagnostic events, but that does not mean CEMS automatically retains a complete request/response record. Add a **metadata-only HTTP logging** boundary so an operator can identify a request's method, path, final status and duration without capturing login form values, session credentials or participant rosters. This is distinct from the application-specific security events recorded later in this lesson; neither automatically provisions centralized log storage or distributed tracing.
 
-In **`src/CampusEvents/Program.cs`**, add the namespace:
+In **`src/Cems/Program.cs`**, add the namespace:
 
 ```csharp
 using Microsoft.AspNetCore.HttpLogging;
@@ -472,7 +506,7 @@ The `Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware` category must be en
 
 The approved deployment operator must separately decide whether to enable this category on the host, which logging provider/sink receives it, who can read it, how long it is retained, and how it is protected. Do not create a public log endpoint, commit raw production logs, or enable request/response body logging to make the demonstration easier. The selected metadata helps explain an HTTP result; it does not replace `ILogger` security-event records, SQL Server diagnostics or distributed traces. See the appendix section [Logs, metrics, traces, and correlation](#logs-metrics-traces-and-correlation) for the broader observability model, and the [ASP.NET Core HTTP logging reference](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/http-logging/?view=aspnetcore-10.0) for middleware options.
 
-On an isolated test host, capture the middleware's output for (1) a normal public GET, (2) a rate-limited account-form POST that produces **HTTP 429** using a valid anti-forgery token, and (3) an instructor-controlled unexpected fault handled as **HTTP 500** in non-Development. Use fictional identities and credentials. Confirm that the captured entries contain the expected method, path, status and duration, while password values, anti-forgery tokens, cookies, query parameters, connection strings and roster contents do **not** appear. Record sanitized evidence, the logging category, sink, owner, access/retention decision and observed results under `OPS-HTTP-LOG` in `docs/Production-Readiness.md`. If the hosting log sink or policy is undecided, mark the deployed control as pending rather than VERIFIED.
+On an isolated test host, capture the middleware's output for (1) a normal public GET, (2) a rate-limited account-form POST that produces **HTTP 429** using a valid anti-forgery token, and (3) an controlled unexpected fault handled as **HTTP 500** in non-Development. Use fictional identities and credentials. Confirm that the captured entries contain the expected method, path, status and duration, while password values, anti-forgery tokens, cookies, query parameters, connection strings and roster contents do **not** appear. Record sanitized evidence, the logging category, sink, owner, access/retention decision and observed results under `OPS-HTTP-LOG` in `docs/Production-Readiness.md`. If the hosting log sink or policy is undecided, mark the deployed control as pending rather than VERIFIED.
 
 **Checkpoint:** The isolated host records bounded HTTP request/response metadata for a normal response, HTTP 429 and handled HTTP 500; captured logs exclude the tested sensitive values. The production logging destination, access and retention decisions have named owners.
 
@@ -496,7 +530,12 @@ Inspect ignored local secrets, connection-string configuration, and Development 
 
 ## Define production configuration, database principals, and session-key custody
 
-A successful local connection does not define an appropriate production authority. Inventory the values that allow CEMS to start, authenticate users, reach SQL Server, and maintain login sessions. Use the `TargetFramework` and versions in the actual project file; the accepted application targets **`net10.0`** and uses ASP.NET Core Identity with EF Core SQL Server packages from the `10.0` line.
+A database **principal** is an identity that can receive database permissions. The application needs ordinary data access; a migration identity changes the schema. A Data Protection **key ring** is a collection of cryptographic keys used to protect information such as authentication cookies.
+
+
+A database principal is an identity with database permissions. The running application and the process that changes the database structure need different permissions. A key ring is the collection of keys ASP.NET Core uses to protect items such as authentication cookies.
+
+A successful local connection does not define an appropriate production authority. Inventory the values that allow CEMS to start, authenticate users, reach SQL Server, and maintain login sessions. Use the `TargetFramework` and versions in the actual project file; the accepted application targets **`net11.0`** and uses ASP.NET Core Identity with EF Core SQL Server packages from the `10.0` line.
 
 Create **`docs/Production-Readiness.md`**. Begin with an environment/configuration table, using names and owners rather than secret values:
 
@@ -505,7 +544,7 @@ Create **`docs/Production-Readiness.md`**. Begin with an environment/configurati
 | `ConnectionStrings:DefaultConnection` | User secrets/local protected configuration | Hosting secret store or approved managed identity | Correct target, encrypted transport, least-privilege account |
 | `SeedAccounts:*` | Lesson 4 Development-only user secrets | No Development seed credentials deployed | Development seeding remains gated by environment |
 | `ASPNETCORE_ENVIRONMENT` | Local launch profile | Host deployment configuration | Expected middleware and error behavior |
-| Application time-zone identifier | Instructor's chosen policy | Host config and policy owner | Same interpretation on every server; DST rules |
+| Application time-zone identifier | Approved application time-zone policy | Host config and policy owner | Same interpretation on every server; DST rules |
 | Identity application cookie | Identity cookie configuration | Application/deployment owner | Secure transport, `HttpOnly`, lifetime and renewal |
 | ASP.NET Core Data Protection key ring | Local developer profile | Protected persistent storage and key custodian | Survives restart and is shared when multiple instances serve the same app |
 | Proxy, TLS, ports, SQL network access | Local development host | Infrastructure operator | Only trusted forwarding sources; encrypted external traffic; restricted SQL access |
@@ -533,6 +572,9 @@ Review secrets and credential lifecycle: who creates the runtime credential, who
 The authorization review also includes who can grant or revoke privileges. CEMS retains the `Organizer AND (owner OR Administrator)` rule for registration oversight. Compare the Administrator's ability to grant itself Organizer membership with the separate identity authority identified in the privilege matrix. Keep role assignment, application mutation rights and SQL Server administration as distinct powers.
 
 ## Review the catalog, scope-specific queries, and page state
+
+**Materialization** converts database query results into objects in application memory. Apply filtering, sorting and pagination before materialization so SQL Server returns only the records you need.
+
 
 Trace the inherited public `EventsController.Index` query from filter construction through terminal materialization. Its accepted contract is selectable `pageSize` values **10, 25, or 50**, with query filtering, counts, and deterministic ordering before fetching a bounded page. A conceptual sketch of the required sequence is:
 
@@ -569,7 +611,26 @@ Also review Event Details availability, Participant My Registrations user scope,
 
 A request budget is not a substitute for bounded SQL work. In addition to the public 10/25/50 pagination checks, inspect how an unusually broad search, a large Administrator Event list, or repeated authorized roster requests affect database load. Preserve the Event-row transaction as the authoritative Registration and capacity decision even when other data is cached.
 
+## Review static asset delivery for production
+
+Inspect the inherited `Program.cs` and retain the endpoint-based static asset configuration introduced in Lesson 2. The relevant endpoint-mapping excerpt is:
+
+```csharp
+app.MapStaticAssets();
+app.MapControllerRoute(
+	name: "default",
+	pattern: "{controller=Home}/{action=Index}/{id?}")
+	.WithStaticAssets();
+```
+
+Preserve the existing middleware pipeline, authorization policies, and other endpoint mappings. If `UseStaticFiles()` is still present, retain it only for an identified additional file-serving requirement and review its ordering to avoid bypassing optimized asset endpoints. Do not introduce a second default controller route.
+
+Build and publish the Release artifact using the existing delivery procedure. Inspect the rendered HTML and browser Network panel for public CSS and JavaScript resources, including fingerprinted URLs, cache headers, and negotiated compression. Follow the supplementary production verification activity in the appendix under [Static asset delivery, caching, and compression](#static-asset-delivery-caching-and-compression). Record actual observations in the production-readiness evidence record; do not treat an assumed optimization as a measured result.
+
 ## Audit dependencies and release inputs
+
+A direct dependency is a package your project references. A transitive dependency is a package required indirectly by another package. An advisory describes a known security problem; review its severity and whether the affected version is used. **Provenance** identifies how and from which inputs a release was produced.
+
 
 The source repository is only one input to a CEMS release. NuGet packages, transitive dependencies, the SDK, migration tools, and publish inputs also affect the deployed application. Record their provenance before producing the Release artifact.
 
@@ -577,20 +638,20 @@ From the solution root, inspect the installed tooling and package graph:
 
 ```cmd
 dotnet --info
-dotnet list .\src\CampusEvents\CampusEvents.csproj package --include-transitive
-dotnet list .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj package --include-transitive
+dotnet list .\src\Cems\Cems.csproj package --include-transitive
+dotnet list .\tests\Cems.Tests\Cems.Tests.csproj package --include-transitive
 ```
 
 Run the vulnerability listing supported by the installed SDK. On recent SDKs the command is:
 
 ```cmd
-dotnet package list .\src\CampusEvents\CampusEvents.csproj --vulnerable --include-transitive
-dotnet package list .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj --vulnerable --include-transitive
+dotnet package list .\src\Cems\Cems.csproj --vulnerable --include-transitive
+dotnet package list .\tests\Cems.Tests\Cems.Tests.csproj --vulnerable --include-transitive
 ```
 
 If your installed SDK uses the older verb order, use `dotnet list <project> package --vulnerable --include-transitive`. Preserve the command, advisory source, package name and version, advisory identifier, severity, and decision in your traceability notes. A blocked advisory feed requires an available source or a follow-up review; guessing a clean result is not a substitute for an audit.
 
-For each finding, decide whether to update a direct reference, review a transitive dependency, isolate a temporary exposure, or document an approved exception with a next-review date. Test compatibility with the project's `net10.0` target and EF Core/Identity version family. A package upgrade is a reviewed application change: restore, build, run focused tests, and rerun the cumulative suite.
+For each finding, decide whether to update a direct reference, review a transitive dependency, isolate a temporary exposure, or document an approved exception with a next-review date. Test compatibility with the project's `net11.0` target and EF Core/Identity version family. A package upgrade is a reviewed application change: restore, build, run focused tests, and rerun the cumulative suite.
 
 Inspect the release inputs for accidentally tracked configuration files, credential samples, database dumps, registration-list exports, local test databases and generated artifacts. Compare ignored and tracked files with `git status --short` and `git ls-files`. Record the source commit and a SHA-256 digest for the produced release archive or deployment file; the digest identifies exactly which bytes were approved and handed off.
 
@@ -598,16 +659,36 @@ Inspect the release inputs for accidentally tracked configuration files, credent
 
 ## Coordinate Event lifecycle mutations
 
+Two requests can attempt to change the same Event at the same time. An **invariant** is a rule that must always remain true, such as registrations never exceeding capacity. A transaction provides **atomicity**: its changes succeed together or are rolled back.
+
+```mermaid
+sequenceDiagram
+ participant A as Request A
+ participant D as SQL Server
+ participant B as Request B
+ A->>D: Acquire Event lock
+ B->>D: Request same lock (wait)
+ A->>D: Check capacity, register, commit
+ D-->>B: Lock available
+ B->>D: Recheck capacity
+ D-->>B: No seat available
+```
+
+This example assumes A obtains the lock first. `UPDLOCK` takes update locks during the read; `HOLDLOCK` applies serializable locking semantics to the referenced table. Keep the decision and write inside the transaction, and use parameterized SQL for the Event identifier.
+
+
+Concurrency occurs when operations overlap in time. A transaction groups database changes, and a lock helps coordinate competing operations so they cannot violate the same business rule.
+
 Lesson 6's Publish/Organizer Cancel and Lesson 8's Administrator Cancel correctly check state and time **sequentially**, but they do not yet join the SQL Server Event-row coordination used by Lesson 7's Register/Capacity Edit. A concurrent Edit could alter `StartDateTime` or status between another writer's read and update. Coordinate these writers in the Lesson 9 branch while retaining the earlier lesson checkpoints as reproducible project history.
 
-**File: `src/CampusEvents/Services/EventWriteLock.cs`** — centralize the same SQL Server `UPDLOCK, HOLDLOCK` convention used in `RegistrationService` and inherited `LoadOwnedEventForUpdateAsync`. A transaction must already be open when this helper runs. Keep the SQL parameterized through `FromSqlInterpolated`.
+**File: `src/Cems/Services/EventWriteLock.cs`** — centralize the same SQL Server `UPDLOCK, HOLDLOCK` convention used in `RegistrationService` and inherited `LoadOwnedEventForUpdateAsync`. A transaction must already be open when this helper runs. Keep the SQL parameterized through `FromSqlInterpolated`.
 
 ```csharp
-using CampusEvents.Data;
-using CampusEvents.Models;
+using Cems.Data;
+using Cems.Models;
 using Microsoft.EntityFrameworkCore;
 
-namespace CampusEvents.Services;
+namespace Cems.Services;
 
 public static class EventWriteLock
 {
@@ -622,7 +703,7 @@ public static class EventWriteLock
 
 After adding the helper, remove the duplicate raw SQL from two inherited writers so there is **one documented Event-lock acquisition protocol**:
 
-**File: `src/CampusEvents/Services/RegistrationService.cs`** — replace the `FromSqlInterpolated` Event acquisition inside `TryRegisterAsync` with:
+**File: `src/Cems/Services/RegistrationService.cs`** — replace the `FromSqlInterpolated` Event acquisition inside `TryRegisterAsync` with:
 
 ```csharp
 var eventItem = await EventWriteLock.LoadAsync(_context, eventId);
@@ -630,7 +711,7 @@ var eventItem = await EventWriteLock.LoadAsync(_context, eventId);
 
 Do not change its outer transaction, post-lock eligibility checks, duplicate check, capacity recount, unique-index handling, or commit/rollback behavior. This refactor is behavior-preserving for Register, not an alternative to the authoritative transaction.
 
-**File: `src/CampusEvents/Controllers/EventsController.cs`** — replace the inherited `LoadOwnedEventForUpdateAsync` body with:
+**File: `src/Cems/Controllers/EventsController.cs`** — replace the inherited `LoadOwnedEventForUpdateAsync` body with:
 
 ```csharp
 private async Task<Event?> LoadOwnedEventForUpdateAsync(int id, string organizerId)
@@ -642,7 +723,7 @@ private async Task<Event?> LoadOwnedEventForUpdateAsync(int id, string organizer
 
 This helper must be called inside its existing Edit/DeleteConfirmed transaction. It still performs the trusted owner check **after** acquiring the Event row. Retain `EventNotFound()` for missing and foreign records.
 
-**File: `src/CampusEvents/Controllers/EventsController.cs`** — add `using CampusEvents.Services;`. In Publish and Organizer Cancel, authenticate/resolve the Organizer as before, **then** use the following transaction pattern. Apply the same structure separately to each action, preserving its existing method-level `[HttpPost]`, `[Authorize(Roles = RoleNames.Organizer)]`, and `[ValidateAntiForgeryToken]` annotations. The example is the **complete Publish body**; do not replace `Edit`'s existing lock or remove its validations:
+**File: `src/Cems/Controllers/EventsController.cs`** — add `using Cems.Services;`. In Publish and Organizer Cancel, authenticate/resolve the Organizer as before, **then** use the following transaction pattern. Apply the same structure separately to each action, preserving its existing method-level `[HttpPost]`, `[Authorize(Roles = RoleNames.Organizer)]`, and `[ValidateAntiForgeryToken]` annotations. The example is the **complete Publish body**; do not replace `Edit`'s existing lock or remove its validations:
 
 ```csharp
 [HttpPost]
@@ -683,7 +764,7 @@ public async Task<IActionResult> Publish(int id)
 
 For **Organizer Cancel**, perform the same authenticated owner check **after locking the Event** and use `Status == Published && StartDateTime > _timeProvider.GetLocalNow().DateTime`; update to `Cancelled`, save, and commit. For missing/foreign resources use `EventNotFound()`; for ineligible status/time use the existing controlled messages and roll back. Never grant cross-owner Organizer cancellation to dual-role accounts: UC-005 remains owner-scoped.
 
-**File: `src/CampusEvents/Controllers/AdminController.cs`** — add `using CampusEvents.Services;` and update only the cancellation POST's decision/persistence block, retaining class-level `[Authorize(Roles = RoleNames.Administrator)]` and the existing `page`/`pageSize` redirect state:
+**File: `src/Cems/Controllers/AdminController.cs`** — add `using Cems.Services;` and update only the cancellation POST's decision/persistence block, retaining class-level `[Authorize(Roles = RoleNames.Administrator)]` and the existing `page`/`pageSize` redirect state:
 
 ```csharp
 await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -719,9 +800,14 @@ Do not accidentally leave the old unlocked Event lookup above this block. The `r
 
 ## Coordinate participant cancellation with Event edits
 
+Cancellation changes the number of current registrations. An Event capacity edit may depend on that same count. Both operations must follow the shared locking convention so neither makes a decision using outdated data.
+
+
+Cancellation and editing can affect the same Event at the same time. Coordinate both operations using the existing locking convention so each decision uses consistent data.
+
 The Lesson 7 `RegistrationsController.Cancel` first reads its owned Registration and associated Event start time without acquiring the Event lock. A competing Edit can change that start time before the delete commits. Registration cancellation does not increase capacity, but its **time eligibility and ownership** still require an authoritative current-state decision.
 
-**File: `src/CampusEvents/Controllers/RegistrationsController.cs`** — add `using CampusEvents.Services;` (already imported for `RegistrationService`). Keep authentication and anti-forgery. Replace only the body of the current Cancel POST with this complete pattern:
+**File: `src/Cems/Controllers/RegistrationsController.cs`** — add `using Cems.Services;` (already imported for `RegistrationService`). Keep authentication and anti-forgery. Replace only the body of the current Cancel POST with this complete pattern:
 
 ```csharp
 [HttpPost]
@@ -772,9 +858,12 @@ The preliminary lookup only supplies `EventId`; it does not authorize deletion. 
 
 ## Establish a consistent application-time policy
 
+UTC is a common time reference independent of the server’s location. A fixed clock lets tests reproduce the same instant. A local wall-clock value, such as 10:00 AM, needs a shared time-zone policy to have a consistent meaning.
+
+
 CEMS currently uses `TimeProvider.GetLocalNow().DateTime`, Razor `datetime-local`, and SQL Server `datetime2` without storing an offset or zone. These model a **wall-clock schedule** that assumes a shared application-local zone; a fixed UTC−04 test clock is a test convention, not proof of an approved deployment policy. Do not infer the intended campus zone from a student machine or a web request.
 
-Before deployment, obtain an instructor/institution-approved zone ID and policy for daylight-saving transitions (ambiguous and nonexistent local times), capture and validate that configuration at startup, and apply one explicit conversion from the injected UTC clock to the approved zone wherever eligibility is evaluated. For example, a central clock abstraction may compute `TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), configuredZone).DateTime`, rather than silently using each host's local zone. The zone ID must be verified on the actual deployment OS; Windows and IANA identifiers and provider behavior can differ. Browser input requires a documented interpretation in the same zone. Do **not** silently reinterpret historical `datetime2` values as UTC or change persisted timestamps without a reviewed data migration.
+Use the approved application time-zone identifier and daylight-saving time (DST) policy. DST can make a local time occur twice or not occur at all. Validate the configuration at startup and convert the injected UTC clock to the configured zone whenever you evaluate eligibility. For example, a central clock abstraction may compute `TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), configuredZone).DateTime`. Do not rely on the server’s local zone. Verify the application behavior locally now; verify the cloud host in Lesson 10.
 
 Add fixed-clock test cases on both sides of an Event's exact start, including a host configured to a *different* time zone from the chosen application zone, and explicit tests for the selected DST policy. If the zone/DST policy has not yet been approved, record the deployment item as **BLOCKED—POLICY UNDECIDED**, not VERIFIED. This is a deployment decision, not a reason to invent an institutional time zone for CEMS.
 
@@ -823,11 +912,13 @@ _logger.LogInformation(
 
 Apply the same convention to removal and the approved Administrator cancellation action; log a denied request with a safe classification when appropriate. For a denied attempt, capture a safe denial category without disclosing the roster, account existence, or secret values. Event identifiers and user IDs still count as access-controlled operational data; restrict who can query the logs. Retention, tamper resistance, log export, alerts and incident access require an operator-approved policy.
 
-Create a focused **negative-disclosure** check: submit an unauthorized foreign-roster request, a representative privileged role change in isolated test data, and an instructor-controlled unexpected error. Inspect the browser response and captured restricted diagnostic messages. The request ID and bounded action metadata should remain useful while raw participant names/emails, passwords, cookies, SQL credentials and technical exception details stay out of user-facing errors and security events. Clean screenshots and paste-only evidence in the traceability record to the same standard.
+Create a focused **negative-disclosure** check: submit an unauthorized foreign-roster request, a representative privileged role change in isolated test data, and an controlled unexpected error. Inspect the browser response and captured restricted diagnostic messages. The request ID and bounded action metadata should remain useful while raw participant names/emails, passwords, cookies, SQL credentials and technical exception details stay out of user-facing errors and security events. Clean screenshots and paste-only evidence in the traceability record to the same standard.
 
 **Checkpoint:** The data inventory identifies purpose, audience, storage/exposure surfaces, and policy owner. The demonstration security events include limited action metadata, and the redaction check confirms that representative protected values are absent.
 
 ## Plan recovery and operational response
+
+A standard operating procedure (SOP) describes a routine task. A runbook gives steps for diagnosing and recovering from a failure. A playbook describes how to respond to a broader incident.
 
 The application can pass all HTTP tests and still fail to serve a campus Event when its database is unavailable or its schema does not match the deployed code. Prepare short procedures that someone other than the original developer can follow. Keep the operational documents under `docs/`, and link them from the repository README.
 
@@ -874,9 +965,9 @@ EF Core, SQL Server, project-owned CSS, and an xUnit test project.
 
 ## Repository layout
 
-- `CampusEvents.slnx`: solution file
-- `src/CampusEvents/`: MVC application
-- `tests/CampusEvents.Tests/`: relational and authenticated HTTP tests
+- `Cems.slnx`: solution file
+- `src/Cems/`: MVC application
+- `tests/Cems.Tests/`: relational and authenticated HTTP tests
 - `docs/Project1-Traceability.md`: requirements and acceptance record
 
 ## Prerequisites and Development configuration
@@ -884,7 +975,7 @@ EF Core, SQL Server, project-owned CSS, and an xUnit test project.
 Record the installed .NET SDK version (`dotnet --info`), target framework,
 SQL Server/LocalDB edition and version, and EF Core tools version (`dotnet ef --version`).
 Install versions compatible with the project's source and migrations.
-From `src/CampusEvents`, initialize user secrets if necessary and configure
+From `src/Cems`, initialize user secrets if necessary and configure
 `ConnectionStrings:DefaultConnection` to point to an isolated Development database.
 Set `SeedAccounts:Organizer:Email`, `SeedAccounts:Organizer:Password`,
 `SeedAccounts:Administrator:Email`, and `SeedAccounts:Administrator:Password`
@@ -896,7 +987,7 @@ Document the exact nonsecret configuration steps and keys used by this repositor
 From the solution root, in the terminal:
 
 ```cmd
-cd src\CampusEvents
+cd src\Cems
 dotnet ef migrations list
 dotnet ef database update
 dotnet run
@@ -913,7 +1004,7 @@ cd ..\..
 From the solution root, run:
 
 ```cmd
-dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj
+dotnet test .\tests\Cems.Tests\Cems.Tests.csproj
 ```
 
 ## Roles, error handling, and quality checks
@@ -926,41 +1017,34 @@ record for browser, accessibility, security, concurrency, and performance checks
 
 ## Release and deployment
 
-Publish with Release configuration; provide the artifact to the instructor-approved
-host with protected configuration and an approved SQL Server migration procedure.
-Record the deployed URL, schema version, smoke-test results, and acceptance status
-in `docs/Project1-Traceability.md`.
+Publish with Release configuration and record the source commit, artifact checksum,
+test results, and required host settings in `docs/Project1-Traceability.md`.
+Lesson 10 covers the approved host, schema migration, deployment and live verification.
 
 ````
 
-Replace generic prerequisite language in the README with the SDK/`TargetFramework` and EF Core tool versions actually used, the SQL Server edition, the established user-secrets commands, and the instructor-approved deployment procedure. Preserve useful inherited instructions. Document safe migration prerequisites, browser-compatibility expectations, and both established final-seat verification procedures. The release section identifies the approved host and its configuration procedure.
+Update the README with the actual SDK, `TargetFramework`, EF Core tool versions, SQL Server edition and established user-secrets commands. Preserve useful inherited instructions. Document safe migration prerequisites, browser compatibility and both final-seat verification procedures. Link the Release handoff and the deployment procedures in Lesson 10.
 
 Add links from the root README to **`docs/Production-Readiness.md`**, **`docs/Operations-SOP.md`** and **`docs/Recovery-and-Incident-Response.md`**. The README remains the entry point for installing and running the project; the operational procedures hold the detailed host, security and recovery decisions.
 
 ## Prepare a Release artifact and an approved deployment handoff
 
-The course SRS specifies an instructor-approved environment but not a hosting provider. Obtain the hosting platform, deployment target, SQL Server location, configuration method, migration authorization/backup policy, and startup/log access procedure from the instructor. Record those details only after supplied; the portable part of the workflow is reproducible publication.
+Building compiles the application; publishing prepares the files needed to run it. A **Release artifact** is the packaged output. A SHA-256 checksum helps you verify that the package has not changed. You will deploy the verified package in Lesson 10.
+
+
+The SRS requires an approved deployment environment. In this lesson, prepare the application files and document the settings the host will need. You will configure the actual host in Lesson 10. **Release engineering** is the process of turning tested source code into a repeatable, identifiable package ready for delivery.
 
 From the solution root, in the terminal:
 
 ```cmd
-dotnet publish .\src\CampusEvents\CampusEvents.csproj -c Release -o .\artifacts\CampusEvents-Release
+dotnet publish .\src\Cems\Cems.csproj -c Release -o .\artifacts\CampusEvents-Release
 ```
 
 **Expected result:** The Release output folder contains application deployment files ready for the approved host. Treat the folder as generated output and exclude it from source-control staging.
 
 The application expects `ConnectionStrings:DefaultConnection`. A typical environment-variable representation is `ConnectionStrings__DefaultConnection`, whose *value* must be supplied through the approved host's protected configuration. Set `ASPNETCORE_ENVIRONMENT=Production` using the provider's documented mechanism, not by committing a new production password or connection string. Provision approved production accounts and privileges through the deployment process.
 
-Before migrating the approved target, check database identity, schema history, intended migration list, backup/recovery expectations, and compatibility with the deployed application version. In an approved environment **where the EF Core CLI is permitted and credentials are correctly configured**, these commands illustrate the correct project targeting from the solution root:
-
-```cmd
-dotnet ef migrations list --project .\src\CampusEvents\CampusEvents.csproj ^
-	--startup-project .\src\CampusEvents\CampusEvents.csproj -- --environment Production
-dotnet ef database update --project .\src\CampusEvents\CampusEvents.csproj ^
-	--startup-project .\src\CampusEvents\CampusEvents.csproj -- --environment Production
-```
-
-Do not run these against a database whose identity or backup policy has not been confirmed. Use an instructor-approved migration script, bundle, or host procedure instead when that is the required mechanism. Preserve existing production records; neither `EnsureCreated` nor dropping and recreating the database is an acceptable shortcut.
+Before a future production migration, verify the target database, migration history, backup/recovery plan and application compatibility. Lesson 10 provides the deployment and migration procedures. Do not run a production migration in this lesson. Never use `EnsureCreated` or drop and recreate a production database as a shortcut.
 
 **Illustrative release sequence:**
 
@@ -1000,11 +1084,24 @@ review code and test evidence → approve artifact and checksum
 If a required infrastructure authority or recovery approval remains unresolved, record its named owner and planned resolution in the operational control register before the promotion decision.
 
 
-## Implement GitHub Actions CI and gated CD
+## Implement GitHub Actions CI
 
-The existing release checklist distinguishes building, testing, publishing, deploying, and verifying. In this checkpoint, make those boundaries **executable**. The two workflows below use the inherited `net10.0` solution and its disposable SQL Server/LocalDB test fixture; they do not introduce a second application or replace the existing database migration review.
+Continuous Integration (CI) automatically checks changes to your repository. A workflow has triggers, jobs and steps. A runner is the computer executing those steps. A quality gate stops the process when a required check fails.
 
-**Learning outcomes:** Trace what triggers each workflow; interpret a failing relational test; distinguish a tested Release package from a running application; show why a failing CI job prevents deployment; and identify who may deploy, change SQL schema, or read secrets. The published application must be the same source revision validated by CI.
+```mermaid
+flowchart TD
+ A[Commit] --> B[Restore and build]
+ B --> C[Regression tests]
+ C --> D{All required tests pass?}
+ D -->|No| E[Stop and correct failure]
+ D -->|Yes| F[Publish and package Release]
+ F --> G[Record checksum and hand off to Lesson 10]
+```
+
+
+**Continuous Integration (CI)** automatically builds and tests changes to your repository. A workflow is a YAML file that describes the tasks GitHub Actions executes on a computer called a runner. A job groups related steps; if a required step fails, the job fails. This lesson creates the reusable CI workflow that Lesson 10 will use before deployment.
+
+**Learning outcomes:** Identify workflow triggers, interpret relational test failures, and distinguish a tested Release package from a running application.
 
 ### Check the repository and run the baseline locally
 
@@ -1012,12 +1109,12 @@ From the solution root, verify the inherited structure and run the full suite **
 
 ```cmd
 dotnet --version
-dotnet restore .\CampusEvents.slnx
-dotnet build .\CampusEvents.slnx -c Release --no-restore
-dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj -c Release --no-build
+dotnet restore .\Cems.slnx
+dotnet build .\Cems.slnx -c Release --no-restore
+dotnet test .\tests\Cems.Tests\Cems.Tests.csproj -c Release --no-build
 ```
 
-The expected solution layout is `CampusEvents.slnx`, `src/CampusEvents/CampusEvents.csproj`, and `tests/CampusEvents.Tests/CampusEvents.Tests.csproj`. The tests create GUID-named **disposable** relational databases; on Windows they use SQL Server LocalDB unless the explicitly approved `CEMS_TEST_SQLSERVER` connection to `master` is configured. **Never** point that variable at a live application database. Record actual passing/failing results rather than claiming that authored tests have run.
+The expected solution layout is `Cems.slnx`, `src/Cems/Cems.csproj`, and `tests/Cems.Tests/Cems.Tests.csproj`. The tests create GUID-named **disposable** relational databases; on Windows they use SQL Server LocalDB unless the explicitly approved `CEMS_TEST_SQLSERVER` connection to `master` is configured. **Never** point that variable at a live application database. Record actual passing/failing results rather than claiming that authored tests have run.
 
 ### Add the reusable GitHub Actions CI workflow
 
@@ -1045,10 +1142,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Install .NET 10 SDK
+      - name: Install .NET 11 SDK
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Start SQL Server LocalDB for isolated CEMS tests
         shell: pwsh
@@ -1072,13 +1169,13 @@ jobs:
           & $exe info MSSQLLocalDB
 
       - name: Restore solution
-        run: dotnet restore .\CampusEvents.slnx
+        run: dotnet restore .\Cems.slnx
 
       - name: Build Release
-        run: dotnet build .\CampusEvents.slnx -c Release --no-restore
+        run: dotnet build .\Cems.slnx -c Release --no-restore
 
       - name: Run real SQL Server relational and HTTP tests
-        run: dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj -c Release --no-build --logger 'trx;LogFileName=CemsCi.trx' --results-directory .\test-results
+        run: dotnet test .\tests\Cems.Tests\Cems.Tests.csproj -c Release --no-build --logger 'trx;LogFileName=CemsCi.trx' --results-directory .\test-results
 
       - name: Upload test-results evidence
         if: always()
@@ -1090,7 +1187,7 @@ jobs:
           retention-days: 14
 
       - name: Publish the checked Release revision
-        run: dotnet publish .\src\CampusEvents\CampusEvents.csproj -c Release --no-build -o .\publish
+        run: dotnet publish .\src\Cems\Cems.csproj -c Release --no-build -o .\publish
 
       - name: Package Release artifact and record SHA-256
         shell: pwsh
@@ -1110,242 +1207,23 @@ jobs:
           retention-days: 14
 ```
 
-**Why this workflow is intentionally specific to CEMS:** The Windows runner runs real SQL Server LocalDB-backed tests, not an in-memory EF substitute. It checks out the source, installs .NET 10, restores, builds in Release, tests, and produces a ZIP and checksum. Any failed step stops the job; the Release artifact is not uploaded as successful deployment input after a failed test. The test TRX artifact is retained even when a test fails. If LocalDB becomes unavailable on a newer runner image, diagnose or deliberately change the runner instead of skipping the database tests.
+**Why this workflow is intentionally specific to CEMS:** The Windows runner runs real SQL Server LocalDB-backed tests, not an in-memory EF substitute. It checks out the source, installs .NET 11, restores, builds in Release, tests, and produces a ZIP and checksum. Any failed step stops the job; the Release artifact is not uploaded as successful deployment input after a failed test. The test TRX artifact is retained even when a test fails. If LocalDB becomes unavailable on a newer runner image, diagnose or deliberately change the runner instead of skipping the database tests.
 
-### Add the Azure deployment workflow with a CI prerequisite
+### Verify the CI failure gate and release evidence
 
-Create **`.github/workflows/cems-deploy-azure.yml`** and paste this file. The Azure account, Web App, GitHub OIDC trust, and repository settings are configured in the next subsection. Do **not** enable the deployment workflow against an unknown subscription or database.
+1. Commit the CI YAML file to a feature branch and open a pull request targeting `main`. In GitHub **Actions**, open **CEMS CI** and inspect restore, build, SQL Server tests, package creation and checksum generation.
+2. Where available, configure a branch rule requiring the CI status before merging. Do not merge failing changes.
+3. On a disposable feature branch, deliberately make one test assertion fail. Verify CI fails and does not produce a successful Release package. Restore the assertion and confirm CI passes before merging.
+4. Download the Release artifact and test results from the successful workflow. Record the workflow URL, source commit, test counts and SHA-256 digest in `docs/Project1-Traceability.md` and `docs/Operations-SOP.md`.
 
-```yaml
-# CEMS Lesson 09: gated CI followed by OIDC deployment to Azure App Service.
-# Assumes GitHub -> Azure OIDC federation scoped to main (Deployment Center).
-name: CEMS Azure Deploy
+**Security boundary:** CI does not need Azure credentials or production database access. Never commit ZIP files, database files, credentials, tokens or participant data. Lesson 10 adds the separate deployment workflow and OIDC authentication.
 
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-jobs:
-  ci:
-    uses: ./.github/workflows/cems-ci.yml
-    permissions:
-      contents: read
-
-  deploy:
-    name: Deploy tested Release ZIP
-    needs: ci
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Download exactly the artifact produced by CI
-        uses: actions/download-artifact@v4
-        with:
-          name: cems-release-${{ github.sha }}
-          path: deploy_package
-
-      - name: Authenticate to Azure with OpenID Connect
-        uses: azure/login@v3
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Deploy the tested ZIP to Windows App Service
-        uses: azure/webapps-deploy@v3
-        with:
-          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
-          package: ./deploy_package/cems-release.zip
-
-      - name: Verify live HTTPS catalog responds successfully
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --show-error --silent --location \
-            --retry 8 --retry-delay 10 --retry-connrefused --max-time 35 \
-            "https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/Events" \
-            --output /dev/null
-          echo "Live deployed URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net" >> "$GITHUB_STEP_SUMMARY"
-          echo "Deployed commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-```
-
-The `ci` job is a **required dependency** of `deploy`. On a push to `main`, CI must succeed before the deployment job can download the **same run's, same commit's** ZIP. The deployment job requests `id-token: write` only where needed and authenticates to Azure with short-lived OpenID Connect (OIDC) credentials; there is no stored Azure client password or publish-profile secret. It deploys to Windows App Service and makes a bounded HTTPS GET to `/Events`. A successful HTTP smoke test does not replace the later authenticated, database-backed acceptance checks.
-
-> **Federated identity binding:** This example deliberately does **not** declare a GitHub `environment:` on the deploy job. Its Azure trust must allow the **`main` branch** with the **exact OIDC subject format issued by GitHub**. Older repositories may use `repo:OWNER/REPO:ref:refs/heads/main`; repositories created, renamed, or transferred after July 15, 2026 use immutable numeric owner/repository identifiers in the `sub` claim by default (for example `repo:OWNER@123/REPO@456:ref:refs/heads/main`). The Azure federated credential must match the real issued claim. Let Deployment Center configure it where possible rather than guessing the subject. If you later add an environment such as `production`, create or update the matching Azure federated credential (an environment subject **using the repository's actual name-based or immutable-ID format**) and GitHub environment rules first; otherwise OIDC login fails with a subject mismatch. A required reviewer/environment gate is an advanced improvement, not an unannounced prerequisite of this baseline.
-
-### Verify failure gates, permissions, and evidence
-
-1. Commit the two YAML files to a feature branch and open a pull request targeting `main`. In GitHub **Actions**, open **CEMS CI** and inspect the restore, Release build, real SQL Server test, package, and SHA-256 steps. Do not merge until they pass.
-2. Confirm the GitHub repository has Actions enabled. Where available, enable a branch rule/ruleset requiring the **CEMS CI** status before merging to `main`; note that feature availability may depend on repository visibility and plan.
-3. After Azure is configured, merge to `main`. GitHub runs **CEMS Azure Deploy**, calls the same CI job, and deploys only if it passed. View the **deployed commit**, workflow run, test artifact, Release ZIP hash, and HTTP smoke-test summary.
-4. In a **disposable feature branch**, make a test assertion fail intentionally and open a pull request. Verify CI fails. Do not merge this deliberately defective change; restore the assertion in a follow-up commit and confirm CI passes.
-5. Record the workflow URL, commit SHA, test counts, release digest, deployment run, target URL, and actual verification status in `docs/Project1-Traceability.md` and `docs/Operations-SOP.md`. Do not commit ZIPs, database files, tokens, credentials, unredacted request bodies, or participant data.
-
-**Security boundary:** Pull-request CI must never have Azure credentials. The provided deployment workflow runs only from `main` and is the only job with OIDC token permission. The automation deploys application files only; **it does not execute `dotnet ef database update` with the web app's identity**. Migration remains a separately reviewed, explicitly authorized operation, as required by the existing release SOP.
-
-## Deploy CEMS using Azure for Students and Azure SQL Database
-
-This portal-first, classroom-scale path deploys the **existing ASP.NET Core MVC/Razor, EF Core, SQL Server, and Identity** application. Verify every resource's subscription, region, price, identity, and live results. Azure can change menu labels and available SKUs; use the referenced Microsoft documentation when the portal differs. **Do not treat the $100 student credit as proof that a resource is free.** This procedure is intended for the full **Azure for Students** offer, not **Azure for Students Starter**.
-
-### Step 1 — Enroll in the correct student subscription
-
-1. Open [Azure for Students](https://azure.microsoft.com/free/students/), select **Start free**, and authenticate/verify with an eligible institutional identity. Microsoft currently lists **$100 credit for 12 months**, no credit card required, and student-verification requirements. Eligibility decisions belong to Microsoft, not the course.
-2. Open [Azure portal](https://portal.azure.com). Search **Subscriptions** and confirm the displayed **Subscription name** is **Azure for Students**, its status is active, and its subscription ID is recorded **privately**. Do not mistake **Azure for Students Starter** for the full offer.
-3. In **Cost Management + Billing** / **Cost Management**, inspect available credit and create a small budget with alerts, such as $5 and $10, when your subscription permits it. Alerts are warnings, **not** a hard spending cap. Only create instructor-approved resources. [Budget guidance](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets).
-4. Decide on a supported region for **both** Web App and Azure SQL (for example, a U.S. region available to the student's subscription). **Region and pricing options are not guaranteed**. Record the choice and approved cost before creation.
-
-### Step 2 — Create one resource group
-
-1. In the Azure portal search, enter **Resource groups** → **Create**.
-2. Select the **Azure for Students** subscription, use a distinctive name such as `rg-cems-<student-alias>`, select the approved region, and choose **Review + create** → **Create**.
-3. Keep the application, App Service plan, SQL logical server, and SQL database in this group for simple inventory and controlled teardown. Confirm the subscription on every resource wizard; the portal can retain a previously selected subscription.
-
-### Step 3 — Create Azure SQL logical server and the free database
-
-1. Search **SQL databases** → **Create**. Choose the student subscription and the CEMS resource group. Set **Database name** to `cemsdb` (or another unambiguous name). Do not select SQL Managed Instance or a SQL Server virtual machine.
-2. For **Server**, select **Create new**. Supply a globally unique lowercase SQL logical server name, the approved region, **SQL authentication** for this teaching path, an administrator login that is **not** `sa` and is **not** an application account, and a strong private password. Record the server's final FQDN, such as `<sql-server>.database.windows.net`. Keep these administrator credentials outside GitHub and outside recordings.
-3. In **Compute + storage**, select the displayed **Free offer / Free database** option when eligible. Verify **General Purpose, serverless**, a limit of **100,000 vCore-seconds, 32 GB data, and 32 GB backup per database per month**, and choose **Auto-pause the database until next month** when the free allowance is exhausted. Do **not** select **Continue using database for additional charges** for this assignment.
-4. If the portal **does not display a genuine free offer** for the selected subscription, **stop** and obtain an instructor-approved fallback; do not silently create Basic, Standard, Hyperscale, or ordinary billable serverless SQL. The free-offer CLI equivalent includes `--use-free-limit true --free-limit-exhaustion-behavior AutoPause`; omitting `--use-free-limit` creates a billable database. Azure for Students **Starter** is explicitly excluded from the SQL free offer. The regular **Azure for Students** account is a separate offer, but eligibility must still be confirmed in the create wizard.
-5. On **Networking**, prefer **Public endpoint** with **Selected networks** and only approved firewall rules for this low-cost educational configuration. Do **not** broadly enable **Allow Azure services and resources to access this server** by default; this permits traffic from much more than your own web app. Leave optional paid services (such as additional advanced threat-protection tiers, monitoring workspaces, geo-redundant add-ons, and other separately priced features) disabled unless explicitly required and budgeted.
-6. Under **Additional settings**, select an empty database (not an unrelated sample). Inspect **Review + create** carefully, including cost/free-offer status, region, limits, and subscription. Create the database; open its **Overview** and record the logical server name and the free-offer choice (never credentials).
-
-**Free-tier caveat:** The free Azure SQL database can auto-pause due to inactivity and can become **unavailable until the next calendar month** if its monthly free allocation is exhausted. The free offer has no production SLA and is intended for proof-of-concept workloads. Do not enable billable overages merely to rescue a demonstration; notify the instructor early if your resource becomes unavailable.
-
-### Step 4 — Configure restrictive SQL network access
-
-1. Open the **SQL server** resource associated with the database → **Networking** → **Public access**. Select **Selected networks**. Use **Add your client IPv4 address** to allow the specific public IP of the machine that performs the reviewed migration. Save the rule. The client IP can change on school/home networks.
-2. After creating the Web App in Step 6, return here and add the Web App's **current outbound IPv4 addresses** (find them in Web App → **Properties**, or use the documented `outboundIpAddresses` property). Save each required IP-specific firewall rule so the hosted app can reach Azure SQL.
-3. Keep the firewall closed to arbitrary Internet sources. App Service outbound IP sets can change when resources or plans change; connection failures after those changes require a fresh inspection. F1 does not supply the more expensive private-network design used by many production installations.
-4. SQL connections normally use TCP **1433** with TLS encryption. If campus networking blocks outbound 1433, use an instructor-approved network instead of disabling TLS, setting `TrustServerCertificate=True`, or adding public `0.0.0.0` firewall access.
-
-### Step 5 — Provision a limited CEMS SQL runtime identity and apply migrations
-
-**Before the first application deployment**, the Azure SQL schema must match the accepted EF Core migrations. The existing Lesson 09 migration SOP has the authoritative backup, target confirmation, approval and recovery steps; **do not** run automated production migrations in the HTTP process or GitHub deploy job.
-
-1. From the existing code, generate an **idempotent migration script** for review (use the local terminal from the solution root):
-
-```cmd
-dotnet ef migrations script --idempotent --project .\src\CampusEvents\CampusEvents.csproj ^
-	--startup-project .\src\CampusEvents\CampusEvents.csproj -o .\artifacts\cems-idempotent.sql
-```
-
-2. Review the tables, Identity schema, indices, foreign keys, and the target `__EFMigrationsHistory`. Apply the reviewed migrations with the separately approved **SQL administrator/migrator identity** through the established local EF CLI or instructor deployment procedure. A private, temporary `ConnectionStrings__DefaultConnection` value pointing to the verified Azure SQL database may be supplied to the migration process. **Never display that value in the demonstration, commit it, send it to GitHub Actions, or run the tests against this database.** Remove the temporary setting after migration. If using the existing EF command, run it from the solution root **only after the approval and database identity checks**:
-
-```cmd
-dotnet ef database update --project .\src\CampusEvents\CampusEvents.csproj ^
-	--startup-project .\src\CampusEvents\CampusEvents.csproj -- --environment Production
-```
-
-3. Using the Azure SQL **Query editor** or an instructor-approved SQL client while authenticated as the SQL administrator, create a **contained database user** solely for CEMS runtime reads/writes. The following is illustrative SQL; generate the runtime password privately and execute it only in the verified `cemsdb` database:
-
-```sql
-CREATE USER [cems_runtime] WITH PASSWORD = '<unique-strong-runtime-password>';
-ALTER ROLE db_datareader ADD MEMBER [cems_runtime];
-ALTER ROLE db_datawriter ADD MEMBER [cems_runtime];
-```
-
-4. The CEMS web app uses this **runtime-only database user**, not the SQL logical server administrator. The runtime user must not receive `db_owner`, schema DDL, server administration privileges, or production migration access. Confirm the permissions against actual runtime queries. A student demonstration may bootstrap the schema using the SQL logical server administrator under instructor supervision, but the running application must not retain those credentials.
-5. The application must have an instructor-approved way to initialize a real Administrator account in the hosted environment; the Development-only seeder from Lesson 04 is **not** a production bootstrap plan. Do not turn on Development seed credentials in Production or expose an unprotected administrator-creation endpoint. If no safe bootstrap mechanism exists, document the blocker and obtain the course-approved procedure before testing UC-007/UC-008.
-
-### Step 6 — Create the ASP.NET Core 10 Windows Web App on Free F1
-
-1. Search **App Services** → **Create** → **Web App**. Set the correct subscription, existing resource group, and a globally unique app name such as `cems-<student-alias>-<suffix>`; the default public URL becomes `https://<app-name>.azurewebsites.net`.
-2. Select **Publish: Code**, **Runtime stack: .NET 10 (LTS)**, **Operating system: Windows**, and the approved region. Use the existing code's **`net10.0`** target; do not select .NET Framework 4.x or Linux by accident.
-3. Under **App Service Plan**, create or select a **Windows Free F1** plan. Confirm the **Review + create** summary actually says **Free F1** with no recurring plan charge. If F1 is unavailable due to region, quota, or subscription restrictions, **stop** and ask for an approved region or host. Do not accept a default paid Basic/Standard/Premium plan.
-4. Do not automatically enable paid Application Insights / Log Analytics or unrelated add-ons. Create the Web App and open its **Overview**. Its built-in `azurewebsites.net` HTTPS endpoint is sufficient for this assignment. **HTTPS Only** must be enabled in App Service configuration.
-5. Free F1 is a shared-resource learning plan with CPU/time quotas and cold starts; it is not a production SLA. Do not enable paid features merely to eliminate a startup delay. Record the F1 quota/region and ensure the app is available when grading occurs.
-
-### Step 7 — Set production application configuration in App Service, not GitHub
-
-Open the Web App → **Settings → Environment variables → App settings** (the portal label may differ slightly). Create or confirm:
-
-| App-setting name | Value / rule |
-| --- | --- |
-| `ASPNETCORE_ENVIRONMENT` | `Production` |
-| `ConnectionStrings__DefaultConnection` | Azure SQL **runtime** connection string shown below, supplied privately |
-| Existing application-required settings | Only nonsecret, reviewed Production values established by Lessons 01–09 |
-
-Use a runtime connection-string form like:
-
-```text
-Server=tcp:<sql-server>.database.windows.net,1433;Initial Catalog=cemsdb;User ID=cems_runtime;Password=<runtime-password>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;
-```
-
-`ConnectionStrings__DefaultConnection` is the double-underscore environment-variable form consumed by ASP.NET Core's `GetConnectionString("DefaultConnection")`; **do not** accidentally name it `DefaultConnection` alone. Store it in Azure App Service **App settings**, not a committed `appsettings.Production.json` or GitHub repository secret. If using the App Service **Connection strings** tab instead, name the entry `DefaultConnection`, select **SQLAzure**, and verify the ASP.NET Core configuration provider resolves it; use one convention consistently. Save/Apply the settings and allow the host to restart.
-
-This classroom baseline uses a limited SQL-authenticated runtime user to make the deployment steps reproducible. For higher-assurance production hosting, prefer managed identity plus Azure SQL Microsoft Entra authorization/Key Vault, after providing students a separate guided prerequisite lesson. Treat App Service configuration readers as privileged: values are encrypted in the platform but still readable to authorized operators.
-
-### Step 8 — Configure passwordless GitHub-to-Azure deployment in Deployment Center
-
-1. Ensure the student owns the GitHub repository, the default branch is `main`, and both workflow files are committed. GitHub repo → **Settings → Actions → General** must permit the course's approved actions and workflow execution.
-2. In the Azure Web App open **Deployment Center**. Choose **Source: GitHub**, authorize the correct GitHub account, select the repository, choose branch `main`, and select **Build provider: GitHub Actions**.
-3. Under **Authentication**, choose **User-assigned identity (OpenID Connect)** (recommended) rather than **Basic authentication / publish profile**. If the Azure portal permits the operation, its Deployment Center creates the required Azure user-assigned identity, federated trust, scoped Web App authorization, and GitHub configuration. **This step can require Azure role-assignment permissions; if access is denied, ask the instructor instead of switching to subscription-wide Contributor or storing an Azure client secret.**
-4. Save the Deployment Center connection. Azure may generate an initial GitHub workflow that deploys **without the CEMS SQL integration tests**. Before using it for assessment, remove/disable that generated workflow after verifying the identity was configured, leaving **only the provided** `cems-ci.yml` and `cems-deploy-azure.yml` as active pipelines for this project.
-5. In GitHub → repository **Settings → Secrets and variables → Actions**, verify these repository **secrets** exist (the portal may create them automatically): `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID`. These identify the OIDC user-assigned identity and Azure subscription; **no `AZURE_CLIENT_SECRET` or publish profile is used**. Do not print the values in logs or videos. In the **Variables** tab, create `AZURE_WEBAPP_NAME` with exactly the Web App resource name, not its URL.
-6. Confirm the federated credential trusts exactly the intended GitHub repository and `main` branch, including **immutable repository/owner IDs** when enabled in GitHub. OIDC identity must have the permission required to **deploy to this Web App**, not subscription-wide Owner. For independently configured identities, Microsoft documents app-scoped **Website Contributor** as a typical role assignment. If `azure/login` reports a federated-credential/subject mismatch, compare repository owner/name, branch and environment subject; don't work around it with a long-lived secret.
-7. Open **Actions → CEMS CI** and run it from the GitHub repository. Open a pull request and confirm the same real tests pass. After reviewing and merging to `main`, inspect **Actions → CEMS Azure Deploy**: CI runs first; only a success triggers OIDC login, ZIP deployment, and HTTPS smoke test. Verify that the artifact's source commit matches the merged commit and that the smoke test uses the Azure URL, not `localhost`.
-
-### Step 9 — Demonstrate persistence and access boundaries on the deployed URL
-
-Use approved, non-sensitive **disposable** test accounts and Events. Record the URL, commit SHA, successful CI/CD run URL, database schema version, and observed results. Check these in this order:
-
-- [ ] Open `https://<app-name>.azurewebsites.net/Events` in a fresh browser or device. Verify HTTPS and visible public Published/upcoming Events; search, Category filtering, and 10/25/50 paging remain correct.
-- [ ] Exercise Participant register/login, one successful Registration, and `My Registrations`. Refresh; verify the registration/remaining-capacity change persisted.
-- [ ] Verify an ordinary Organizer cannot view a foreign owner's roster; verify the explicitly permitted **Organizer+Administrator** read exception and the separate Administrator-only oversight route.
-- [ ] Exercise an authorized Administrator category/role operation and an eligible administrative Event cancellation, preserving the original Event owner; confirm affected rows persist across refresh.
-- [ ] Produce one controlled validation/authorization/capacity refusal and verify neither confidential data nor an unauthorized database change appears.
-- [ ] After an ordinary **redeploy or restart**, recheck a previously persisted Event/Registration. Do not delete the resource group or reset/seed the database to make the demo look successful.
-- [ ] Inspect startup and deployment logs without exposing connection strings, password values, authentication cookies, or participant names/emails. Review error classification and Data Protection/key persistence across the normal host restart.
-
-**Evidence:** Update `docs/Project1-Traceability.md` (`AC-008`, `AC-010`, `AC-012`, UC-001–UC-008), `docs/Operations-SOP.md`, and the assignment's GitHub/YouTube submission fields. The live application must remain accessible during the instructor's evaluation window. A local-only run is not a cloud deployment.
-
-### Step 10 — Diagnose common Azure classroom blockers
-
-| Symptom | Likely cause / safe next step |
-| --- | --- |
-| Azure for Students registration rejected | Verify full student eligibility, institutional email, account/tenant, and prior student-offer use; use Microsoft's education support or instructor-approved fallback. |
-| Only Azure for Students **Starter** shown | Stop: Starter is a different subscription and is excluded from the Azure SQL free offer. |
-| Free SQL option missing or final summary shows a charge | Wrong subscription, offer quota, region/plan, or selection. Do **not** continue without a no-charge or explicitly approved credit-backed plan. |
-| Web App pricing jumps to B1/S1/P1 | Return to **Windows Free F1**; confirm region availability. Free F1 lacks production scaling/always-on guarantees. |
-| GitHub deployment generated a second workflow | Disable/remove the auto-generated workflow after confirming its OIDC identity setup; use the course CI → CD dependency only. |
-| `azure/login` OIDC fails | Missing GitHub secrets, wrong subscription/tenant/client IDs, incorrect `main` branch federated subject (**including the newer immutable-ID claim format**), or missing app-scoped role assignment. |
-| CI fails to connect to SQL Server | Windows LocalDB unavailable/not started or fixture misconfigured; keep relational tests enabled and do not point them at Azure production SQL. |
-| App shows HTTP 500 after successful ZIP deploy | SQL firewall, wrong `ConnectionStrings__DefaultConnection`, schema not migrated, app settings, unsupported runtime, or safe error handling. Inspect redacted logs and target. |
-| Azure SQL login/connect fails | Check selected networks and **all current Web App outbound IPs**, SQL contained-user credentials/roles, TLS and DB name. Do not open the server broadly. |
-| Database free usage exhausted | Auto-pause until next month is expected; notify instructor and use an approved accommodation, not billed overages. |
-| Login lost on redeploy or host restart | Review App Service persistent Data Protection keys, cookie/session configuration, and whether hosting changed instance/slot; keep secrets/keys out of Git. |
-| Database tables disappear after deployment | Stop; inspect target database and migration process. `EnsureDeleted`, reset scripts, or unconditional startup migrations must not be used on persisted production data. |
-
-### Record the release and clean up after grading
-
-Do not confuse the **Azure SQL database administrator**, the **SQL migration operator**, the limited **SQL runtime user**, the **CEMS Administrator role**, and the **GitHub OIDC deployment identity**; those are different authority boundaries. Maintain the Lesson 09 privilege matrix even if the same student operates several identities in a classroom exercise.
-
-After the instructor confirms grading and artifact retention, delete the **single CEMS resource group** using the portal. This removes its managed Web App, plan, SQL server, and database; verify there are no additional billed resources elsewhere, retain the nonsecret workflow and evidence records, and remove unused GitHub OIDC credentials and Azure app-authorizations as appropriate. **Deleting a resource group irreversibly destroys its hosted database unless an approved backup/recovery procedure has been completed.** Do not delete while the live URL is still required for evaluation.
-
-**Current primary references (checked November 23, 2026):**
-
-- [Azure for Students eligibility, $100 credit, and verification](https://learn.microsoft.com/en-us/azure/education-hub/about-azure-for-students)
-- [ASP.NET Core on App Service: Windows, .NET 10, Free F1](https://learn.microsoft.com/en-us/azure/app-service/quickstart-dotnetcore)
-- [Azure SQL Database free-tier creation and CLI safety switches](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier?view=azuresql-db)
-- [Azure SQL free-tier FAQ, student-offer exclusion, and exhaustion behavior](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier-faq?view=azuresql-db)
-- [App Service Deployment Center, GitHub Actions, and OIDC](https://learn.microsoft.com/en-us/azure/app-service/deploy-continuous-deployment)
-- [Azure App Service deployment authentication using OIDC](https://learn.microsoft.com/en-us/azure/app-service/deploy-github-actions)
-- [Azure Login v3: immutable OIDC subject claims and migration](https://github.com/Azure/login#immutable-subject-claims)
-- [Configure Azure App Service environment variables and connection strings](https://learn.microsoft.com/en-us/azure/app-service/configure-common)
-- [Azure SQL firewall and public network access](https://learn.microsoft.com/en-us/azure/azure-sql/database/firewall-configure)
-- [GitHub workflow syntax and permission controls](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
-- [Azure App Service Data Protection key-ring behavior](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings?view=aspnetcore-10.0)
-
-**Instructor checkpoint:** Confirm a full Azure for Students test subscription and portal access, SQL free-tier eligibility, usable Windows F1 quota in one region, OIDC provisioning rights, the runner's LocalDB availability, migrations against an approved disposable SQL database, production Administrator bootstrap, and the live `/Events` smoke test **before** telling students this path is friction-free. The YAML files are structurally checked and documented; actual Azure/GitHub workflow execution must still be demonstrated in the instructor's own environment.
+**Checkpoint:** You have a tested, identifiable Release package and evidence that failing tests prevent successful publication. No Azure resources need to be created for this lesson.
 
 # Discussion
+
+Use this section to connect the implementations you just completed to the engineering decisions behind them. For each topic, identify the CEMS feature involved, the risk being controlled and the evidence that demonstrates the control.
+
 
 ## Requirements-driven stabilization and bounded change
 
@@ -1451,9 +1329,15 @@ The public CEMS catalog has both a **semantic** and a **resource-consumption** c
 
 Materialization is the point at which a deferred query is executed and results become concrete objects. Calling `ToListAsync()` before filtering makes the application perform work that belongs in the database, potentially violating `NFR-PER-002`. Applying `Include(...)` deliberately or projecting only necessary fields can also avoid excess round trips and over-fetching. An **N+1** pattern arises when loading N list entries triggers a new related-data query for each entry. It should be diagnosed through actual query behavior, not assumed merely because two or three legitimate queries occur in a Details action.
 
-The two performance requirements examine complementary properties. `NFR-PER-002` concerns database-side filtering, ordering, and bounded page retrieval. The Administrator list now also uses bounded 10/25/50 retrieval under `FR-ADM-003` (a separate all-owner/all-status scope). `NFR-PER-001` specifies approximately two seconds for normal browse and Details pages, up to 500 Events and 2,000 current Registrations, in approved single-user instructor test conditions. Measure repeated requests in that context and record the dataset and method.
+The two performance requirements examine complementary properties. `NFR-PER-002` concerns database-side filtering, ordering, and bounded page retrieval. The Administrator list now also uses bounded 10/25/50 retrieval under `FR-ADM-003` (a separate all-owner/all-status scope). `NFR-PER-001` specifies approximately two seconds for normal browse and Details pages, up to 500 Events and 2,000 current Registrations, in approved single-user test conditions. Measure repeated requests in that context and record the dataset and method.
 
 A single-user two-second browse check is different from measuring sustained abusive traffic. A bounded Event catalog query protects database consumption, but a flood of paginated requests can still exhaust server capacity. Limit the request rate at an appropriate trusted boundary, watch SQL query count and latency, and avoid using a cached seat total as the final permission to register.
+
+## Static asset delivery and performance trade-offs
+
+Endpoint-based static asset delivery optimizes a different part of the request lifecycle from bounded SQL retrieval or server-side rendering. `MapStaticAssets()` registers build-discovered asset endpoints, while `WithStaticAssets()` exposes the asset collection to MVC endpoints for supported Razor URL resolution. Content-based fingerprinting permits long-lived caching of unchanged versioned assets; compression reduces transferred bytes for eligible resources. Neither mechanism eliminates database work or guarantees a faster dynamic response.
+
+Compare cold and warm browser requests under the same deployed revision and network conditions. A cache hit, a conditional `304 Not Modified` response, and a compressed `200 OK` response represent different delivery outcomes. Inspect actual headers and transfer sizes before attributing an improvement to caching or compression. Keep personalized responses and confidential data outside public static-asset caching policies. These are production performance optimizations that complement, rather than replace, security hardening and the existing SRS performance checks.
 
 ## Regression testing and confidence across verification boundaries
 
@@ -1461,7 +1345,7 @@ Regression testing checks that already accepted behavior survives subsequent cha
 
 Choose a test boundary according to the behavior under investigation. Relational service tests exercise database uniqueness and duplicate prevention; authenticated HTTP tests exercise cookies, request routing, and authorization responses; browser scenarios exercise usability and task completion. Parameterized methods can produce several discovered test cases. Name the appropriate method, cases, and observed outcomes in the test record.
 
-The final-seat case illustrates complementary concurrency techniques. The inherited automated LocalDB regression exercises competing requests and inspects persisted outcomes; the instructor-controlled SQL Server lock gate deliberately holds database locks to expose the blocked-request schedule. Both relate to the existing transactional Event-row coordination (`UPDLOCK/HOLDLOCK`, authoritative count, capacity decision, insert, commit). Their distinct schedules help explain how transactions protect the shared capacity invariant.
+The final-seat case illustrates complementary concurrency techniques. The inherited automated LocalDB regression exercises competing requests and inspects persisted outcomes; the controlled SQL Server lock gate deliberately holds database locks to expose the blocked-request schedule. Both relate to the existing transactional Event-row coordination (`UPDLOCK/HOLDLOCK`, authoritative count, capacity decision, insert, commit). Their distinct schedules help explain how transactions protect the shared capacity invariant.
 
 A failed test can reveal an application regression, an unsuitable fixture, a stale assertion, or environment configuration. Diagnosing the cause is part of testing; deleting a failing test or changing its expected result without reconciling the SRS weakens evidence. Reliable test conclusions state the exercised conditions, expected assertion, actual outcome, and relevant fixture assumptions.
 
@@ -1530,11 +1414,16 @@ In a technical defense, trace a request from browser to Identity cookie, control
 
 # Verification and Validation
 
-Verification checks whether implementation and integrated behavior meet their contracts; validation checks whether the observed application satisfies the required workflows and intended use. Perform the following on the inherited solution plus the bounded Lesson 9 changes. Keep local, test-database, instructor-controlled, and deployed environments identified separately. Record failures as failures rather than changing an expectation to produce a passing report.
+Verification checks whether implementation and integrated behavior meet their contracts; validation checks whether the observed application satisfies the required workflows and intended use. Perform the following on the inherited solution plus the bounded Lesson 9 changes. Keep local, test-database, controlled, and deployed environments identified separately. Record failures as failures rather than changing an expectation to produce a passing report.
 
 ## Automated
 
-Begin with the actual inherited xUnit test project at `tests/CampusEvents.Tests/`. It uses isolated SQL Server relational fixtures and authenticated ASP.NET Core HTTP hosting for appropriate scenarios. Keep relational tests on their inherited SQL Server fixtures, preserve the final-seat transaction design, and include negative-path assertions. The inventory names inherited authored methods and states the parameterized cases defined in their `[InlineData]` attributes. Compare these source-authored cases with the test runner’s discovered cases.
+**Negative testing** checks invalid or prohibited operations. **Test isolation** keeps test records and changes separate from valuable data and other tests. Record the expected response and persisted state, not just whether a test passed.
+
+
+A regression test checks that previously working behavior still works after a change. Use the existing tests and add focused checks for the changes in this lesson.
+
+Begin with the actual inherited xUnit test project at `tests/Cems.Tests/`. It uses isolated SQL Server relational fixtures and authenticated ASP.NET Core HTTP hosting for appropriate scenarios. Keep relational tests on their inherited SQL Server fixtures, preserve the final-seat transaction design, and include negative-path assertions. The inventory names inherited authored methods and states the parameterized cases defined in their `[InlineData]` attributes. Compare these source-authored cases with the test runner’s discovered cases.
 
 | Test / case | Behavior or boundary | Expected assertion / evidence |
 | --- | --- | --- |
@@ -1560,15 +1449,15 @@ Begin with the actual inherited xUnit test project at `tests/CampusEvents.Tests/
 
 ### Establish the test environment and discover the actual suite
 
-The inherited SQL Server tests use disposable, isolated data and may require LocalDB or the instructor's accepted SQL Server test setup. Confirm that the configured test database is *not* a Development or deployment database containing valuable records. Preserve any fixture-specific environment variables, fixed-clock handling, and connection assumptions documented by Lessons 2–8. Close test-host sessions when no longer in use.
+The inherited SQL Server tests use disposable, isolated data and may require LocalDB or the approved SQL Server test setup. Confirm that the configured test database is *not* a Development or deployment database containing valuable records. Preserve any fixture-specific environment variables, fixed-clock handling, and connection assumptions documented by Lessons 2–8. Close test-host sessions when no longer in use.
 
 From the solution root, in the terminal:
 
 ```cmd
-dotnet restore .\CampusEvents.slnx
-dotnet build .\CampusEvents.slnx --no-restore
-dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj --list-tests
-dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj --no-restore
+dotnet restore .\Cems.slnx
+dotnet build .\Cems.slnx --no-restore
+dotnet test .\tests\Cems.Tests\Cems.Tests.csproj --list-tests
+dotnet test .\tests\Cems.Tests\Cems.Tests.csproj --no-restore
 ```
 
 **Expected behavior:** The test runner discovers and executes the inherited fixtures. Record **discovered cases**, **executed cases**, **passed/failed/skipped cases**, and the command outcome from the terminal. Each `[InlineData]` theory case contributes a separate discovered case; retain the authored-method count only when separately relevant.
@@ -1577,7 +1466,7 @@ If a failure occurs, determine whether it is a real application regression, inco
 
 ### Retain the controlled last-seat evidence boundary
 
-Use the automated LocalDB competing-request regression to evaluate selected competing outcomes and the final persisted count. For the distinct instructor-controlled SQL Server lock-gate exercise from Lesson 7, retain its original date, environment, test Event, blocked/released requests, and final count when available. Execute any additional contention demonstration only within the instructor-approved isolated test environment; record `NOT EXECUTED` if that separate procedure has not run.
+Use the automated LocalDB competing-request regression to evaluate selected competing outcomes and the final persisted count. For the distinct controlled SQL Server lock-gate exercise from Lesson 7, retain its original date, environment, test Event, blocked/released requests, and final count when available. Execute any additional contention demonstration only within the approved isolated test environment; record `NOT EXECUTED` if that separate procedure has not run.
 
 ### Verify controlled cross-workflow interleavings
 
@@ -1628,7 +1517,7 @@ Run the SDK-compatible vulnerability audit for both projects after restoring pac
 
 ## Manual
 
-Work in three phases: establish local hardening and regression behavior using disposable records, evaluate user experience and performance in the specified environments, then validate the instructor-approved deployment. For each scenario, record the actor, database, clock, inputs, expected outcome, actual result, and evidence reference. The scenario matrices provide the complete inventory; the procedures below give additional setup and measurement detail.
+Work in two phases: verify local hardening and regression behavior using disposable records, then evaluate user experience and performance in the specified test environments. Live deployment verification belongs to Lesson 10. For each scenario, record the actor, database, clock, inputs, expected outcome, actual result and evidence reference. Use the scenario matrices and setup procedures below.
 
 ### Local hardening and regression
 
@@ -1642,7 +1531,7 @@ Work in three phases: establish local hardening and regression behavior using di
 | Visitor authentication transition | Open Participant route anonymously, authenticate, then logout via protected form. | Login flow with local return when practical; signed-out user cannot reuse protected route; response/redirect trace. |
 | Participant Registration and duplicate | Participant on eligible future Published Event with available seat; register, then repeat. | First Registration persists and confirms; duplicate refused with feedback and no extra row. |
 | Participant cancellation and persistence | Cancel own future Registration, refresh and revisit; optionally restart/redeploy through approved process. | Registration removed from current count; results persist after refresh and supported restart; before/after rows. |
-| Last-seat and capacity guard | Use isolated instructor-controlled test data; normal full-event submission and any separately authorized concurrency demonstration. | Controlled full result, no capacity oversubscription; database count, environment, exact test method recorded. |
+| Last-seat and capacity guard | Use isolated controlled test data; normal full-event submission and any separately authorized concurrency demonstration. | Controlled full result, no capacity oversubscription; database count, environment, exact test method recorded. |
 | Organizer ownership and lifecycle | Two Organizers owning distinct Events; create/edit Draft, Publish, edit Published, Cancel, delete eligible Draft. | Status/owner remain consistent with rules; direct foreign-ID request refused and no protected mutation. |
 | Organizer Registration oversight | Owner reads list; foreign Organizer requests same Event ID; dual-role Organizer+Administrator requests it. | Owner/dual-role exception see correct names/counts; ordinary foreign Organizer receives established refusal; no data leakage. |
 | Administrator access, authority, and Event cancellation | Anonymous Visitor and Participant attempt admin URLs; Administrator opens the same routes, lists multi-owner Events, and cancels another owner's future Published Event. | Visitor challenged for login, Participant redirected to Access Denied, Administrator access succeeds; eligible Event Cancelled with original `OrganizerId`; request/SQL evidence. |
@@ -1664,18 +1553,18 @@ Work in three phases: establish local hardening and regression behavior using di
 | --- | --- | --- |
 | Navigation and keyboard access | Visitor/Participant/Organizer/Administrator; use Tab, Shift+Tab, Enter, Space through navigation, forms, pagination, and confirmations. | All core tasks possible without mouse-only interaction; meaningful labels, headings, page state, visible focus, operable controls. |
 | Responsive and browser coverage | Two current major desktop browsers; representative common mobile and laptop widths. | Core page content usable without horizontal scrolling; record browser versions, widths, and representative screenshot evidence. |
-| Requirement-level performance | Up to 500 Events and 2,000 current Registrations; approved single-user instructor environment. Time normal browse and Details with approved tool over repeated requests. | Approximate two-second target evaluated using actual durations, data volume, method, and context; mark pending when unavailable. |
+| Requirement-level performance | Up to 500 Events and 2,000 current Registrations; approved single-user test environment. Time normal browse and Details with approved tool over repeated requests. | Approximate two-second target evaluated using actual durations, data volume, method, and context; mark pending when unavailable. |
 
-### Approved deployment and persistence
+### Deployment and persistence handoff
 
-| Scenario | Prerequisites, inputs, and steps | Expected result and evidence |
-| --- | --- | --- |
-| Deployment startup and schema | Instructor-approved host/database/configuration; publish, approve migration, start application. | Running URL, expected schema, no secret exposure, stable startup; deployment logs and nonsecret configuration record. |
-| Deployed smoke and persistence | Live Visitor/Participant/Organizer/Administrator demonstration and one reversible mutation followed by refresh/restart where permitted. | Correct workflows, authorization, feedback, persisted change, and unchanged protected data; timestamped URL/actor/evidence. |
+Record the local persistence results, Release artifact and required host configuration. Leave the live URL, production schema check and deployed smoke-test results pending for Lesson 10. Do not mark `AC-012` as met based on a local run or successful CI alone.
 
 ### Production security and operational readiness review
 
-Exercise the deployment and recovery controls against the actual approved configuration. Use disposable credentials and an isolated database for destructive rehearsals. Record the control owner and evidence location in `docs/Production-Readiness.md`.
+Perform the following checks only in a suitable isolated environment. Where a row requires the actual production host, record `PENDING — LESSON 10` and carry the check forward. Do not deploy CEMS for this lesson.
+
+
+Review the following controls as a preparation checklist. Perform applicable checks locally using disposable credentials and an isolated database. Carry host-dependent checks forward to Lesson 10 and record them as NOT EXECUTED until observed. Record evidence and unresolved decisions in `docs/Production-Readiness.md`.
 
 | Scenario | Procedure | Expected observation or decision |
 | --- | --- | --- |
@@ -1713,7 +1602,7 @@ Start from the solution root in a local terminal, explicitly selecting the non-D
 set "ConnectionStrings__DefaultConnection=Server=(localdb)\MSSQLLocalDB;Database=CemsL9Err;Trusted_Connection=True"
 set ASPNETCORE_ENVIRONMENT=Production
 set DOTNET_ENVIRONMENT=Production
-dotnet run --project .\src\CampusEvents\CampusEvents.csproj --no-launch-profile
+dotnet run --project .\src\Cems\Cems.csproj --no-launch-profile
 ```
 
 Request the Home page at the displayed local URL. In browser developer tools or an approved HTTP client, inspect the **HTTP 500** response, neutral heading, recovery link, and absence of exception text, stack details, SQL, paths, and connection information. Observe normal Access Denied and form-validation behavior through separate safe requests.
@@ -1724,8 +1613,8 @@ Stop the local process, remove the temporary throw, and clear the environment va
 set ASPNETCORE_ENVIRONMENT=
 set DOTNET_ENVIRONMENT=
 set ConnectionStrings__DefaultConnection=
-dotnet build .\CampusEvents.slnx
-git diff -- src/CampusEvents/Controllers/HomeController.cs
+dotnet build .\Cems.slnx
+git diff -- src/Cems/Controllers/HomeController.cs
 ```
 
 Confirm the source contains no temporary fault and inspect the staged diff before committing or publishing. Record the execution date, safe local environment, response status/content, and cleanup result in the traceability file.
@@ -1748,7 +1637,7 @@ For `NFR-COM-001`, record **at least two major desktop browsers** and the actual
 
 ### Measure the performance contract in its specified context
 
-`NFR-PER-001` specifies an approximate two-second target under the approved scale and environment. Use the instructor-approved dataset and method. Record the relevant Event and current Registration counts, single-user condition, environment, browser/tool version, URL, repeated durations, and any warm-up or server startup effect. Treat browse and Details as separate measurements. Compare observed typical results against **approximately two seconds**; do not rewrite the SRS target into a different percentile or guarantee.
+`NFR-PER-001` specifies an approximate two-second target under the approved scale and environment. Use the approved dataset and method. Record the relevant Event and current Registration counts, single-user condition, environment, browser/tool version, URL, repeated durations, and any warm-up or server startup effect. Treat browse and Details as separate measurements. Compare observed typical results against **approximately two seconds**; do not rewrite the SRS target into a different percentile or guarantee.
 
 | Measurement context | Actual value |
 | --- | --- |
@@ -1761,36 +1650,9 @@ For `NFR-COM-001`, record **at least two major desktop browsers** and the actual
 
 Record the query-composition review under `NFR-PER-002` and the measured durations, dataset, and environment under `NFR-PER-001`.
 
-### Deploy and complete the production smoke test
+### Verify the Release handoff
 
-After the instructor approves the host, migration method, and configuration mechanism, follow the documented sequence from Design and Coding. Record the **actual** host and URL, date/commit/release artifact, schema state, secret-setting method (not values), and startup outcome. Stop on configuration/migration failure before exercising protected mutations. Do not seed classroom privileged credentials into production by assumption.
-
-Use the **Approved deployment and persistence** matrix together with the relevant local role scenarios. Before testing mutations, confirm the intended accounts and disposable Event/Category records belong to this host; record the live URL, application commit, and current schema. Exercise Visitor, Participant, Organizer, and Administrator requests with distinct accounts and verify the server's role and resource decisions through direct routes as well as rendered navigation.
-
-For each approved mutation, record the actor, target record ID, request outcome, and before/after persisted values. Include a controlled refusal that preserves the protected state, then restore disposable data through permitted application commands. Observe a **persisted** mutation across refresh; when the environment supports a normal restart or redeploy without data loss, recheck that same row afterward for `AC-008`. Run the separate forced SQL Server contention demonstration only in an instructor-approved isolated test environment. Record each executed scenario and its result in the traceability record.
-
-A non-secret deployment evidence record can be maintained as:
-
-| Deployment field | Observed value |
-| --- | --- |
-| Instructor-approved host and environment | Pending |
-| Live URL | Pending |
-| Application commit and Release artifact | Pending |
-| Target schema/migration check | NOT EXECUTED |
-| Startup and smoke-test date | NOT EXECUTED |
-| Representative actor workflows and persistent row evidence | NOT EXECUTED |
-| Blocking issues or follow-up | Pending |
-
-### Rehearse the midterm demonstration and architectural defense
-
-Prepare an intentional demonstration using the approved accounts, disposable Events, and reproducible scenarios in the manual matrix. Select representative workflows rather than repeating every row. Arrange the presentation around the decisions that explain the application's behavior:
-
-1. **Present the user journey:** Open the filtered public catalog, then authenticate as a Participant and follow one Registration from form submission through stored state and visible availability. Explain the routing, model, query, and transactional boundaries at the point they appear.
-2. **Contrast authorization scopes:** Use the Organizer and Administrator scenarios to show resource ownership, the explicit dual-role exception, Administrator-wide oversight, and retained `OrganizerId` after administrative cancellation. Name the trusted server decision for each case.
-3. **Explain quality and refusal behavior:** Demonstrate one controlled validation/authorization refusal. Use the recorded isolated non-Development error check to explain the separate unexpected-failure path. Show how a regression case corresponds to the behavior under discussion.
-4. **Present release accountability:** Navigate the root README, Release procedure, and traceability record. Identify the actual test execution summary, host configuration boundary, deployed URL and migration state when available, with dates and environments corresponding to the records.
-
-Keep the presentation focused on requirements, visible user behavior, persisted changes, and architectural responsibilities. Use the completed matrix to choose data, account identities, expected outcomes, and safe reversal/cleanup steps for the demonstration.
+Confirm the successful CI run, source commit, Release package and checksum. A checksum is a value calculated from the file contents; matching SHA-256 values help confirm that the package has not changed. Record the local actor-workflow and persistence evidence, and list any unresolved configuration or recovery decisions. In Lesson 10, use this record to deploy CEMS, verify the live workflows and prepare the midterm demonstration.
 
 ## SRS traceability matrix update with evidence
 
@@ -1800,26 +1662,26 @@ Reconcile the complete project state against the approved SRS. Preserve prior va
 | --- | --- | --- | --- | --- |
 | `UC-001`, `FR-SRH-001`–`FR-SRH-009`, `AC-001` | Public `EventsController`, `EventSearchViewModel`, Index/Details Razor, SQL query | Inherited catalog tests; final filter, 10/25/50, boundary and deployed checks: NOT EXECUTED in Lesson 9 | PARTIAL | Reconcile existing observed tests and live browse evidence; do not replace paging with fixed ten rows. |
 | `UC-002`, `FR-ACC-001`–`FR-ACC-007`, `AC-002` | Identity controllers, login/registration/Logout, cookie configuration | Inherited Identity HTTP tests; actual cumulative run and deployed login: NOT EXECUTED | PARTIAL | Use generic invalid-login messages and local return behavior. |
-| `UC-005`, `FR-EVT-001`–`FR-EVT-011`, `BR-EVT-001`–`BR-EVT-010`, `AC-003` | Event forms, owner-scoped actions, lifecycle transitions | Inherited lifecycle tests; final browser/deployment scenarios: NOT EXECUTED | PARTIAL | Preserve eligible Edit, Publish, Cancel, Draft delete, and time rules. |
+| `UC-005`, `FR-EVT-001`–`FR-EVT-011`, `BR-EVT-001`–`BR-EVT-010`, `AC-003` | Event forms, owner-scoped actions, lifecycle transitions | Inherited lifecycle tests; local browser scenarios: NOT EXECUTED; deployment deferred to Lesson 10 | PARTIAL | Preserve eligible Edit, Publish, Cancel, Draft delete, and time rules. |
 | `UC-003`, `UC-004`, `FR-REG-001`–`FR-REG-008`, `AC-004` | Registration service/controller, My Registrations | Inherited service/HTTP tests; final refresh and live test: NOT EXECUTED | PARTIAL | Includes duplicate, status, start-time, and cancellation refusal. |
 | `BR-REG-002`–`BR-REG-004`, `BR-EVT-009`, `BR-CAT-001`–`BR-CAT-002`, `AC-005` | SQL Server constraints, Registration transaction, Category migration and guard | Existing relational tests; final execution: NOT EXECUTED | PARTIAL | Record separate forced-contention evidence if performed. |
 | `UC-006`, `FR-REG-009`, `FR-REG-010`, `AC-006` | Organizer Registration view and authorized Event-first query | Owner/foreign/dual-role HTTP test; final browser checks: NOT EXECUTED | PARTIAL | Explicit SRS dual-role exception. |
-| `UC-007`, `UC-008`, `FR-ADM-001`–`FR-ADM-007`, `AC-007` | Administrator Events, user-role, and Category modules | Existing admin tests; final deployed checks: NOT EXECUTED | PARTIAL | Confirm case-insensitive uniqueness, role refresh, owner retained. |
+| `UC-007`, `UC-008`, `FR-ADM-001`–`FR-ADM-007`, `AC-007` | Administrator Events, user-role, and Category modules | Existing admin tests; local checks: NOT EXECUTED; deployed checks deferred to Lesson 10 | PARTIAL | Confirm case-insensitive uniqueness, role refresh, owner retained. |
 | `NFR-REL-001`, `AC-008` | EF Core persisted state and migration history | Refresh/restart or approved redeploy persistence: NOT EXECUTED | PARTIAL | Record the database-backed result across refresh or approved restart. |
 | SRS §11, `NFR-SEC-005`, `AC-009` | Controlled form/business/authorization responses; shared Error view/handler | Negative tests and non-Development fault check: NOT EXECUTED | PARTIAL | Separate expected refusals from unexpected exceptions. |
-| `AC-010` | `tests/CampusEvents.Tests/` cumulative critical tests | Full test run; discovered case and pass/fail counts: NOT EXECUTED | IMPLEMENTED—UNVERIFIED | Actual execution mandatory; include capacity and authorization-sensitive cases. |
+| `AC-010` | `tests/Cems.Tests/` cumulative critical tests | Full test run; discovered case and pass/fail counts: NOT EXECUTED | IMPLEMENTED—UNVERIFIED | Actual execution mandatory; include capacity and authorization-sensitive cases. |
 | `NFR-SEC-001` | Role and owner guards on protected endpoints | Direct HTTP and browser role/owner tests: NOT EXECUTED | IMPLEMENTED—UNVERIFIED | Enforce server role and ownership checks on every protected route. |
 | `NFR-SEC-002` | ASP.NET Core Identity password handling | Framework/config review and authentication tests: NOT EXECUTED | IMPLEMENTED—UNVERIFIED | No plaintext password persistence. |
 | `NFR-SEC-003` | Anti-forgery form/tag-helper validation | Missing-token mutation tests/audit: NOT EXECUTED | IMPLEMENTED—UNVERIFIED | Check *all* applicable state-changing forms. |
 | `NFR-SEC-004` | User secrets, ignored local configuration, host-provided production settings | Repository and deployment secret review: NOT EXECUTED | PARTIAL | No credential values in source control/evidence. |
-| `NFR-PER-001` | Normal public browse/Details routes | Instructor dataset up to 500 Events/2,000 Registrations; elapsed measurements: NOT EXECUTED | PARTIAL | Approximately two seconds under specified single-user conditions. |
+| `NFR-PER-001` | Normal public browse/Details routes | Approved dataset up to 500 Events/2,000 Registrations; elapsed measurements: NOT EXECUTED | PARTIAL | Approximately two seconds under specified single-user conditions. |
 | `NFR-PER-002` | Database-composed filtered/paged public query | Query review and SQL/HTTP observation: NOT EXECUTED | IMPLEMENTED—UNVERIFIED | Page size 10/25/50, filtering before materialization. |
 | `NFR-USA-001`–`NFR-USA-004` | Role navigation, validation and operation feedback, confirmation forms | Actor/browser task matrix: NOT EXECUTED | PARTIAL | Observe actual usability and clear feedback. |
 | `NFR-ACC-001`–`NFR-ACC-003` | Semantic Razor labels/headings and paging controls | Markup + keyboard focus/operation checks: NOT EXECUTED | PARTIAL | Include public page state and keyboard pagination. |
 | `NFR-REL-002`, `NFR-REL-003` | Validation/authorization guards and transactional capacity | SQL/HTTP negative cases and final-seat evidence: NOT EXECUTED | PARTIAL | Rejected changes must be atomic; count must not exceed capacity. |
 | `NFR-COM-001`, `NFR-COM-002` | Razor responsive pages and project-owned CSS | Two browsers and mobile/laptop viewport check: NOT EXECUTED | PARTIAL | Record versions and widths. |
 | `AC-011` | Security, usability, accessibility, reliability, compatibility checks above | Final combined NFR results: NOT EXECUTED | PARTIAL | Mark this criterion met after the corresponding quality checks have been observed. |
-| `AC-012` | Release artifact and instructor-approved deployment | Host URL, migration, startup, role smoke checks: NOT EXECUTED | PARTIAL | Complete startup and observed workflows on the approved host. |
+| `AC-012` | Release artifact and approved deployment | Release handoff: record actual CI evidence; live URL, migration, startup and smoke checks: NOT EXECUTED | PARTIAL | Complete deployed verification in Lesson 10. |
 | `AC-013` | Root `README.md`, repository layout and test/database instructions | README readability, commands/path review: NOT EXECUTED | IMPLEMENTED—UNVERIFIED | Validate actual prerequisites, TargetFramework, and setup steps. |
 
 ### Operational control and release-decision record
@@ -1836,7 +1698,7 @@ Keep these controls adjacent to, but distinct from, the SRS acceptance matrix:
 | `OPS-SUPPLY` — advisory and artifact audit | Release maintainer | NuGet report, commit, SHA-256 digest | NOT VERIFIED | Review findings |
 | `OPS-RECOVERY` — backup, SOP, runbook and playbook | DBA/operations/security owner | Restore rehearsal or tabletop; document references | NOT VERIFIED | Approve RPO/RTO and response owners |
 
-For a deployment decision, resolve essential controls protecting participant information and document the named approver for any exception. Compare the SRS acceptance record with the operations control register before signing off the promotion.
+For the Release handoff, record which controls you verified and which remain pending or blocked. Do not mark a host-dependent control as verified using local evidence alone. Resolve essential deployment controls and obtain any required exception approval before deployment in Lesson 10.
 
 **Evidence context:** Run `dotnet build` and `dotnet test`, record the test results, and compare the manual inspector output with the expected scenarios. Both are necessary to evidence that requirements have been implemented and verified.
 
@@ -1857,7 +1719,7 @@ git commit -m "Lesson 09: Implemented and Verified"
 
 **Purpose and expected outcome:** Practice risk-based corrective maintenance by identifying a server-side authorization regression, implementing a minimal fix, and demonstrating that the correction preserves both the denial path and authorized behavior. This reinforces objectives 1, 2, 3, and 5.
 
-**Prerequisites and SRS ties:** Begin from the accepted Lesson 8 checkpoint and a reviewed working branch or commit, following the established repository workflow. Use an instructor-supplied or locally reproduced **disposable** authorization regression that removes a server guard from one Organizer-owned or Administrator-only operation, never the production deployment. Relevant references include `BR-AUT-002`–`BR-AUT-004`, `NFR-SEC-001`, `AC-005`–`AC-007`, and `AC-009`.
+**Prerequisites and SRS ties:** Begin from the accepted Lesson 8 checkpoint and a reviewed working branch or commit, following the established repository workflow. Use an locally reproduced or supplied **disposable** authorization regression that removes a server guard from one Organizer-owned or Administrator-only operation, never the production deployment. Relevant references include `BR-AUT-002`–`BR-AUT-004`, `NFR-SEC-001`, `AC-005`–`AC-007`, and `AC-009`.
 
 **Task:** Inspect the supplied changed route or action, determine which role/resource boundary is missing, and reproduce the defect with an authorized actor and an actor who must be refused. Correct the narrow guard at the server boundary; preserve existing endpoints, validation, identity, and ownership decisions. Restore expected refusal semantics without exposing foreign data or modifying unrelated workflows.
 
@@ -1911,7 +1773,7 @@ For the midterm, select **two** exercises from the added set and perform the Adm
 
 | Symptom | Likely cause / diagnosis | Correction / verification |
 | --- | --- | --- |
-| Baseline build fails before Lesson 9 edits | Wrong solution root, missing SDK/restore, stale local changes | Confirm `CampusEvents.slnx`, inspect TargetFramework, restore/build from solution root, compare to starting commit. |
+| Baseline build fails before Lesson 9 edits | Wrong solution root, missing SDK/restore, stale local changes | Confirm `Cems.slnx`, inspect TargetFramework, restore/build from solution root, compare to starting commit. |
 | Error handler returns another exception | `Error()` action/view model mismatch, missing view, inappropriate verb/authorization restriction | Reuse `Views/Shared/Error.cshtml`, pass its expected `ErrorViewModel`, keep safe action reachable for re-executed requests; verify HTTP 500 without sensitive details. |
 | Error page exposes fault text | Development profile used or technical fields rendered in Razor | Start isolated local non-Development without launch profile; inspect handler and view; remove temporary fault afterward. |
 | Expected Access Denied becomes generic 500 | Ordinary authorization refusal incorrectly thrown as an exception | Restore normal Identity/authorization result; keep exception path for unexpected failures only. |
@@ -1922,10 +1784,10 @@ For the midterm, select **two** exercises from the added set and perform the Adm
 | Full test run reports fewer/more cases than anticipated | Parameterized theory cases, filters, skipped cases, or discovery differences | Run `--list-tests`, examine actual case results, and distinguish methods from individual executions. |
 | A final-seat regression unexpectedly fails | Changed fixture data/clock, lost transaction/lock coordination, or real race | Inspect both request outcomes and persisted count; compare inherited service logic before modifying assertions. |
 | Public pagination displays wrong results | Hard-coded `Take(10)`, premature materialization, dropped filter/page-size parameters, unstable sort | Preserve 10/25/50 and count/filter/order/Skip/Take; verify First/Last, empty and out-of-range semantics. |
-| Performance timing appears inconsistent | Unrepresentative seed data, start-up warm-up, different host, timing method | Measure repeatedly under the stated instructor-approved dataset and environment; report conditions and variation. |
+| Performance timing appears inconsistent | Unrepresentative seed data, start-up warm-up, different host, timing method | Measure repeatedly under the stated approved dataset and environment; report conditions and variation. |
 | Release succeeds but deployed app fails | Missing `DefaultConnection`, migration mismatch, runtime version, provider startup configuration | Check approved host configuration, target database migration state, logs with redaction, and artifact compatibility. |
-| Production data disappears after deployment | Wrong database target or destructive schema/database reset | Stop deployment, follow instructor's recovery procedure, confirm database identity and backup before future migrations. |
-| README commands fail from repository root | Prior lesson paths incorrectly assumed sibling projects | Use `src/CampusEvents/` and `tests/CampusEvents.Tests/`; document command working directory and prerequisites. |
+| Production data disappears after deployment | Wrong database target or destructive schema/database reset | Stop deployment, follow the approved recovery procedure, confirm database identity and backup before future migrations. |
+| README commands fail from repository root | Prior lesson paths incorrectly assumed sibling projects | Use `src/Cems/` and `tests/Cems.Tests/`; document command working directory and prerequisites. |
 | Recorded traceability status conflicts with dated execution results | Test execution context, requirement scope, or status was entered incorrectly | Compare each status with the recorded command/scenario, date, environment, and outcome; correct the row to match observed results. |
 
 
@@ -1964,11 +1826,11 @@ Treat both as expected business-rule refusals. Return controlled feedback with t
 
 <details><summary>What evidence differentiates `NFR-PER-002` from `NFR-PER-001`?</summary>
 
-`NFR-PER-002` concerns query structure and bounded database-side search/filter/page retrieval before materialization; inspect code and query/HTTP behavior. `NFR-PER-001` concerns measured normal browse/Details duration against a specified approximate target, representative data volume, single-user conditions, and instructor-approved environment.
+`NFR-PER-002` concerns query structure and bounded database-side search/filter/page retrieval before materialization; inspect code and query/HTTP behavior. `NFR-PER-001` concerns measured normal browse/Details duration against a specified approximate target, representative data volume, single-user conditions, and approved environment.
 
 </details>
 
-<details><summary>How do the automated final-seat regression and instructor-controlled SQL Server lock gate examine capacity reliability differently?</summary>
+<details><summary>How do the automated final-seat regression and controlled SQL Server lock gate examine capacity reliability differently?</summary>
 
 The automated relational regression sends selected competing requests and checks both responses and final persisted count. The controlled lock gate holds an Event row lock to expose a blocked-request schedule before releasing it, then checks the final outcome. Together, the two procedures examine selected concurrency paths of the same database-enforced capacity invariant.
 
@@ -1982,7 +1844,7 @@ Record the executed command, date, environment and fixture, discovered test case
 
 <details><summary>Describe the complete release and deployment sequence required to evaluate `AC-012`.</summary>
 
-Build and publish the intended application revision, configure the instructor-approved host with protected settings, verify and apply the approved target database migration, start the application, and exercise the required live end-to-end workflows. Record the version/commit, deployed URL, date, schema state, scenarios, and observed outcomes in the traceability record.
+Build and publish the intended application revision and record its commit and checksum. In Lesson 10, you will configure the approved host, apply the approved database migration, start the application and exercise the required live workflows. Record the deployed URL, date, schema state and observed outcomes there.
 
 </details>
 
@@ -2060,13 +1922,15 @@ Use a deployment **SOP** for the planned release, an outage **runbook** to diagn
 
 # Summary
 
-Final-system engineering requires more than completing the visible feature list. You practiced assessing an implementation against a stable requirements contract, selecting narrow risk-based corrections, and documenting requirements through reproducible engineering work. This approach improves maintainability and makes acceptance decisions reproducible.
+Completing an application’s features does not mean it is ready for release. You must also verify that the features work correctly, protect sensitive information and remain reliable when users perform competing operations. In this lesson, you practiced connecting requirements to implementation and reproducible test evidence.
 
-You analyzed security as a set of complementary boundaries—identity, authorization, ownership, request validation, protected state changes, and error disclosure—and evaluated quality through semantics, keyboard interaction, compatibility, bounded retrieval, and performance measurement. You also chose among relational, authenticated HTTP, concurrency, browser, and deployed-environment checks according to the specific behavior under evaluation.
+You examined complementary security controls: identity, authorization, ownership, request validation, protected state changes and safe error responses. You evaluated accessibility, browser compatibility, bounded database retrieval and performance using relational, authenticated HTTP, concurrency and browser tests. Live cloud verification follows in Lesson 10.
 
 A reproducible delivery is a sequence of controlled transitions from source to artifact, configured runtime, compatible persistent data, and observed operational behavior. Reasoning through those transitions, explaining end-to-end responsibilities, and tracking operational decisions are transferable practices for future systems regardless of their rendering model, programming language, or deployment provider.
 
 You also practiced online abuse prevention, configuring and verifying metadata-only HTTP request logging, separating SQL and application authorities, protecting authentication key material, classifying participant data, recording concise security events, reviewing NuGet advisories and preparing repeatable operational procedures. Each connects a familiar CEMS request to the people and infrastructure required to serve it safely.
+
+The appendix also extends the Lesson 2 static asset configuration into production performance verification: endpoint-based delivery, content-based fingerprinting, HTTP caching, and compression can reduce repeated transfers and bandwidth usage. Browser network evidence helps distinguish asset-delivery improvements from server-side rendering and database performance, without weakening security or changing the SRS acceptance contract.
 
 # Checkpoint
 
@@ -2078,7 +1942,7 @@ You also practiced online abuse prevention, configuring and verifying metadata-o
 - Reconciled the non-Development `/Home/Error` path with the inherited shared Error view and improved its safe user-facing handling where needed.
 - Maintained `docs/Project1-Traceability.md` with requirement-to-artifact references, status fields, and execution-context records.
 - Extended the root `README.md` to document the actual solution layout, Development prerequisites, database migrations, testing, release handoff, and production configuration boundaries.
-- Added a reproducible Release publication command and documented the instructor-approved deployment, configuration, and migration handoff.
+- Added a reproducible Release publication command and documented the release handoff for deployment, configuration, and migration in Lesson 10.
 - Prepared a bounded hardening gap register covering protected routes, data queries, browser quality, and operational configuration.
 
 **Production-readiness evidence added in this lesson:**
@@ -2091,17 +1955,20 @@ You also practiced online abuse prevention, configuring and verifying metadata-o
 - Deployment SOP, SQL outage/restore runbook and compromised-Administrator playbook prepared, with a rehearsal record.
 - Operational-control register updated alongside the existing SRS acceptance record.
 
-**Resulting baseline for next lesson:** CEMS retains its accepted MVC/Razor and SQL Server workflows, a hardened generic-error response, an updated root README, and a requirements/evidence record. The repository includes a documented Release publication procedure and approved-environment deployment handoff, alongside source code, setup instructions, and traceability records. This stable full-stack project provides a baseline for the next project's different client/server architecture.
+**Resulting baseline for next lesson:** CEMS retains its accepted MVC/Razor and SQL Server workflows, hardened error response, updated README, traceability records, and tested Release package. Lesson 10 uses this baseline for cloud deployment and final acceptance.
 
-**Production-readiness checkpoint:** Confirm that `docs/Production-Readiness.md` identifies owners, environment and results for account abuse, metadata-only HTTP diagnostics, SQL authorities, secrets and session keys, participant information, package advisories, recovery and incident handling. Link the deployment SOP and recovery/incident procedures from the README. Exercise the limited HTTP abuse and redaction tests, complete one rehearsal, and include the artifact digest and go/no-go decision in the release handoff.
+**Release-readiness checkpoint:** Update `docs/Production-Readiness.md` with owners, environments and observed results for account abuse, HTTP diagnostics, SQL authorities, secrets and session keys, participant information, package advisories, recovery and incident handling. Link the deployment SOP and recovery/incident procedures from the README. Complete the limited HTTP abuse and redaction tests and one isolated rehearsal. Include the artifact digest and release-readiness decision. Mark unresolved host-dependent controls as pending or blocked for Lesson 10.
 
 # Next Lesson Preview
 
-Project 2 introduces the Campus Student Organizations Portal, whose approved SRS requires a client-rendered SPA with a separate Web API, authentication boundaries suitable for browser and non-browser clients, organization membership workflows, and synchronization concerns. The requirements-driven design, layered authorization, relational correctness, repeatable tests, and evidence discipline practiced in CEMS carry forward while rendering, navigation, and client/server responsibility boundaries change.
+Lesson 10 — Cloud Deployment, DevOps, and Midterm Delivery — continues Project 1. You will learn how to host CEMS using Azure for Students, compare manual, hybrid, automated and AI agent-assisted deployment, and verify the running application. The CI workflow and Release evidence from this lesson become the inputs to deployment.
 
-A separate SPA and Web API will add distributed clients and new decisions about client tokens, request budgets and cross-service observability. Carry the same authority and recovery questions into that design.
+You will complete live acceptance evidence and the midterm demonstration in Lesson 10 before moving to Project 2.
 
 # Appendix
+
+The appendix provides optional background for understanding the release decisions in this lesson. Cloud execution and live operational verification are covered in Lesson 10.
+
 
 ## Release strategies and delivery automation
 
@@ -2126,7 +1993,7 @@ An **immutable artifact** is built once, identified by a version/commit, and pro
 
 A simple stop/start deployment temporarily replaces the running version. A **rolling deployment** updates instances in stages; **blue/green deployment** prepares an alternate deployment and switches traffic after checks. A **canary** exposes a new version to a small subset of users before wider rollout. These strategies matter mainly when availability, traffic volume, or blast radius justifies their complexity. They can also be combined with automated quality gates rather than viewed as completely different types of systems.
 
-Application rollback is easier when schema changes remain backward compatible. Rolling back a binary does not necessarily undo a destructive database migration. For CEMS, the critical lesson is to know the current artifact, current schema, saved data, and instructor-approved recovery mechanism before deployment.
+Application rollback is easier when schema changes remain backward compatible. Rolling back a binary does not necessarily undo a destructive database migration. For CEMS, the critical lesson is to know the current artifact, current schema, saved data, and approved recovery mechanism before deployment.
 
 ## Production schema evolution and data recovery
 
@@ -2173,6 +2040,49 @@ The SRS acceptance test examines approximately two seconds for a specified singl
 An index on filtering or ordering columns may reduce the work needed for a paginated query, but it also consumes storage and can slow writes. Execution plans help determine whether an index is actually useful. Caching can reduce repeated database reads, but cached Event status or remaining seats risk becoming stale just when capacity and cancellation decisions matter. A cache suitable for display is not automatically authoritative for a write invariant. Measure first, identify the actual bottleneck, and preserve server/database correctness while considering optimization.
 
 Safe correlation, representative measurement, and database-level diagnosis form an operational improvement loop: observe a symptom, locate its responsible boundary, apply a bounded correction, and measure the resulting behavior.
+
+### Static asset delivery, caching, and compression
+
+Static assets, such as CSS, JavaScript, images, and fonts, contribute to page-loading time independently of MVC rendering and SQL Server query execution. Production performance optimization includes reducing the bytes transferred, avoiding unnecessary requests, and reusing unchanged resources. These optimizations complement security hardening but do not replace authorization, HTTPS, or browser response-header controls.
+
+ASP.NET Core 10 supports endpoint-based static asset delivery through `MapStaticAssets()`. The build and publish processes discover eligible static web assets and generate a manifest containing asset endpoint information. `WithStaticAssets()` associates the static asset collection with mapped MVC endpoints so supported Razor Tag Helpers can resolve logical asset references to fingerprinted URLs. The Lesson 2 configuration uses these complementary mechanisms:
+
+```csharp
+app.MapStaticAssets();
+app.MapControllerRoute(
+	name: "default",
+	pattern: "{controller=Home}/{action=Index}/{id?}")
+	.WithStaticAssets();
+```
+
+This is an endpoint-mapping excerpt, not a replacement for the complete inherited middleware pipeline. Retain the existing authentication, authorization, error-handling, and other operational controls. `UseStaticFiles()` remains useful for files outside the build-generated asset manifest, including runtime-generated public files. If both mechanisms are needed, review middleware ordering and asset exclusions so traditional middleware does not intercept requests intended for optimized endpoints. Do not place confidential files under `wwwroot`.
+
+**Content-based fingerprinting** derives a version identifier from a resource's contents. It is a cache-busting technique: when a file changes, its fingerprinted URL changes, allowing the browser to request the new resource without discarding cached copies of unchanged resources. A fingerprint is not an authorization mechanism or a substitute for artifact-integrity verification.
+
+| Technique | Illustrative URL or response behavior | Production trade-off |
+| --- | --- | --- |
+| Manual or release-based versioning | `/css/site.css?v=2.0.0` | Requires version maintenance; unchanged files may be downloaded again |
+| Query-string fingerprinting | `/css/site.css?v=a7b3c9d2` | `asp-append-version="true"` supports traditional content-based versioning without endpoint-based delivery |
+| Filename fingerprinting | `/css/site.a7b3c9d2.css` | Enables long-lived caching of versioned resources; references must resolve to the correct asset endpoint |
+| HTTP cache revalidation | `ETag`, `If-None-Match`, and `304 Not Modified` | Avoids retransmitting unchanged content but may still require a network round trip |
+| Precompressed asset delivery | `Content-Encoding: br` or `gzip` | Reduces transfer size for eligible assets; depends on publish output and client/host support |
+
+The URLs and fingerprints above are illustrative. `MapStaticAssets()` registers asset endpoints independently of Razor references; `WithStaticAssets()` enables supported URL resolution rather than serving files itself. Inspect rendered HTML to confirm which versioning mechanism is actually in use.
+
+HTTP `Cache-Control` directives govern reuse. Fingerprinted resources can use long-lived caching with `immutable` because changed content receives a different URL. Unversioned resources generally require a more conservative freshness or revalidation policy. Do not apply public immutable caching indiscriminately to personalized MVC responses, registration data, or authorization-sensitive content. Compression of eligible static assets during build/publish is distinct from runtime response compression of dynamically generated HTML.
+
+**Production verification activity:** As a supplementary activity to the Production security and operational readiness review, inspect the approved deployed Release application using the browser's developer tools (Network panel). Use ordinary public CSS or JavaScript assets and avoid recording cookies, authorization headers, or private response data.
+
+| Check | Procedure | Expected observation or decision |
+| --- | --- | --- |
+| Asset URL and delivery | Inspect rendered HTML and the corresponding Network requests | Supported references resolve to fingerprinted URLs where configured; assets return successfully and the page remains usable |
+| Cold and warm cache | Load with browser caching disabled, then enable caching and repeat ordinary navigation | Compare transferred bytes and cache reuse; distinguish memory/disk cache hits from conditional requests and `304` responses |
+| Cache policy | Inspect `Cache-Control` and `ETag` response headers | Versioned and unversioned resources have appropriate policies; record actual host behavior rather than assuming a particular header value |
+| Compression | Inspect `Accept-Encoding`, `Content-Encoding`, and transferred/resource sizes for eligible CSS or JavaScript | Observe Brotli or gzip when negotiated and available; document host or asset limitations if absent |
+| Cache busting | In an isolated Release build or approved test deployment, make a harmless CSS change, rebuild/publish, and compare the rendered asset URL before and after | Changed content receives a new fingerprinted URL; unchanged assets retain their identifiers under the same build configuration |
+| Regression and security | Navigate the public catalog and exercise representative Razor forms; inspect browser errors and applicable security headers | Styles, scripts, navigation, and forms still work; CSP and other security controls remain effective |
+
+Record the build configuration, deployed revision, browser, cache conditions, observed headers, and representative transfer sizes in the existing production-readiness evidence record. Compare like-for-like requests and distinguish network transfer savings from server response time. Development-mode behavior, browser reload semantics, proxies, and hosting configuration can affect observations; a missing compression header or cache hit requires diagnosis rather than an automatic conclusion that the application is defective. Do not modify the approved production deployment solely to perform the cache-busting experiment. This activity supplements, rather than replaces, the existing SRS performance and regression checks.
 
 ## Threat modeling, abuse prevention, and distributed defenses
 

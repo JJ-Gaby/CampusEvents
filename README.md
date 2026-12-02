@@ -39,8 +39,8 @@ different emails and strong unique passwords outside tracked files. Passwords
 must satisfy the configured minimum of eight characters, uppercase/lowercase
 letters and a digit. Do not copy classroom credentials into source control.
 
-The host must use the institution-approved campus time zone. This local run used
-`SA Western Standard Time` (UTC-04); no institution-wide policy is assumed.
+The application uses the user-specified Puerto Rico campus time zone. The Windows identifier is
+`SA Western Standard Time` (UTC-04, without seasonal daylight-saving changes).
 Stored `DateTime` values represent local wall-clock times. Tests use an explicit
 fixed UTC-04 clock, independently of the machine clock.
 
@@ -178,11 +178,10 @@ Generated artifacts are ignored. Deployment uses a host-approved protected
 migration authority, appropriate runtime, persistent protected Data Protection
 keys, HTTPS/trusted-proxy configuration and an approved time-zone/DST policy.
 Lesson 9 v2.6 specifies Windows Azure App Service (.NET 10, Free F1) and Azure
-SQL Database when the subscription is eligible for the free offer. Azure
-provisioning and GitHub execution are deferred at the user's request while
-the local work is completed. No live deployment URL, subscription, approved
-time policy or production credentials have been supplied. Local timings and browser
-samples do not certify an unknown host. Browser evidence distinguishes Edge
+SQL Database when the subscription is eligible for the free offer. The approved
+Basic credit-backed fallback and current deployment progress are recorded below.
+Local timings and browser samples do not certify the Azure host.
+Browser evidence distinguishes Edge
 from the integrated Chromium client; a second major desktop brand remains to
 be tested before claiming full compatibility.
 
@@ -194,6 +193,7 @@ Required handoff and verification records:
 - [Deployment SOP and Release digest](docs/Operations-SOP.md)
 - [Recovery runbook and incident playbook](docs/Recovery-and-Incident-Response.md)
 - [Lesson 9 exercises](docs/ejercicios-leccion-09.md)
+- [Lesson 10 exercises](docs/ejercicios-leccion-10.md)
 
 HTTP diagnostics log method/path/status/duration only; path identifiers and
 security-event IDs still need restricted access. Never publish logs containing
@@ -201,80 +201,77 @@ credentials or participant rosters. Audit both projects with `dotnet package
 list --include-transitive --vulnerable` using the appropriate `--project`,
 review compatible fixes, and rebuild/retest before another Release.
 
-## GitHub Actions and Vercel deployment
+## Current deployment checkpoint — 2026-12-02
 
-The CI quality gate is retained from Lesson 9. At the user's request, CD now
-targets Vercel instead of the lesson's Azure hosting target.
+The user selected Azure App Service to follow Lesson 09. Azure SQL `cemsdb`
+on `cemsproje.database.windows.net` is Online in Spain Central: Basic, 5 DTU,
+2 GB, with a portal estimate of USD 4.90/month. This credit-backed fallback
+follows the instructor guidance relayed by the user after the free offer failed.
+The Windows Free F1 Web App is `cems-leyra`:
+https://cems-leyra.azurewebsites.net. CEMS has not yet been deployed there.
 
-- [.github/workflows/cems-ci.yml](.github/workflows/cems-ci.yml): pull requests
-  to `main`, manual runs and reusable calls restore/build/test on Windows with
-  real SQL Server LocalDB, then publish a Release ZIP and SHA-256. TRX evidence
-  is retained even if a test fails.
-- CD uses Vercel's direct GitHub integration. The `campus-events` project in
-  team CEMS is connected to `JJ-Gaby/CampusEvents`, with access limited to that
-  repository. Vercel builds the source revision using `Dockerfile.vercel` and
-  the Container preset; it does not consume CI's ZIP or apply SQL migrations.
-  CI also runs on pushes to `main`, with the check name `CEMS CI`.
+The lesson's `.github/workflows/cems-deploy-azure.yml` has been restored locally.
+It calls real-SQL CI, downloads that run's commit-specific Release ZIP, uses
+OIDC scoped to main, deploys the ZIP, and checks HTTPS `/Events`. It does not
+apply migrations. It has not yet been committed, pushed or executed.
+Vercel is no longer the selected application host; its repository deployment
+files have been removed. Its external GitHub integration remains connected.
 
-Project: https://vercel.com/cems6/campus-events. Root Directory is the repository
-root and Framework Preset is Container. This direct integration does not require
-a `VERCEL_TOKEN` GitHub secret; no deployment token was created. The earlier
-VERCEL_ORG_ID and VERCEL_PROJECT_ID secrets are unused by this path.
-Vercel's Container Runtime is currently beta. `vercel.json` enables Git deployments.
-After the updated CI workflow has run on GitHub, import its `CEMS CI` check in
-Vercel's Deployment Checks and require it before Production promotion. This gate
-is **not configured yet**: Vercel currently finds no checks on remote `main`.
-The deployment configuration must be present on GitHub before Vercel can build it.
-Configure `ASPNETCORE_ENVIRONMENT=Production` and the private runtime-only
-`ConnectionStrings__DefaultConnection` in Vercel's Production environment.
-Use `PORT=8080` if overriding the container's default environment. Verify the
-deployed `/Events` URL after configuration and deployment; preserve deployment
-protection when testing preview URLs.
-Keep SQL migration
-credentials separate from runtime and GitHub Actions.
+The user specified Puerto Rico time. `CampusTimeZoneId` is explicitly
+`SA Western Standard Time` (UTC-04, no seasonal daylight-saving changes for
+current campus dates), validated at startup. Application eligibility uses the
+injected UTC clock converted to this configured zone, independently of the host
+zone. Stored wall-clock values are not reinterpreted as UTC or migrated.
 
-Generate the reviewable schema script locally:
+On 2026-12-02 the operator verified cemsdb had zero user tables and no migration
+history, then applied all four reviewed migrations with separate administrator
+authority. Latest: 20261116173323_EnforceCategoryNameUniqueness. No sample rows
+or Development accounts were seeded. The separate cems_runtime user is created
+and verified with reader/writer roles, without db_owner, CREATE TABLE or ALTER
+on Events. Next: configure the protected App Service connection and agree
+the initial Production Administrator procedure. Then publish and verify actual
+role workflows, permissions, HTTPS, durable keys and persistence after restart.
+Remote acceptance remains incomplete; no functional deployment is claimed.
 
-```cmd
-dotnet ef migrations script --idempotent --project .\src\CampusEvents\CampusEvents.csproj --startup-project .\src\CampusEvents\CampusEvents.csproj -o .\artifacts\cems-idempotent.sql
-```
+Historical dated checkpoints below retain their original execution context.
+This checkpoint supersedes statements that the application database is absent,
+that Vercel is the selected target, or that the time zone is undecided.
 
-The script is an ignored local artifact; generation does not apply migrations.
-Before remote execution, review the schema and target, establish the limited
-SQL runtime user, restrictive firewall rules, persistent session keys and a
-course-approved Production Administrator bootstrap. Development seeds stay
-disabled in Production. SQL Server must be externally hosted and reachable from
-Vercel; SQL LocalDB is only for local development/CI. Configure a durable shared
-Data Protection key store before relying on login across container replacements.
-Follow the database steps in the supplied Lesson 9 and
-[Operations SOP](docs/Operations-SOP.md).
+Local verification on 2026-12-02: Release build/publish succeeded; 144/144 tests
+passed with 0 failures/skips (9m22s). A local Production process using the limited
+Azure SQL runtime user returned /Events 200 and /Account/Login 200; the generic
+error route returned 500. App Service deployment and remote acceptance remain pending.
 
-GitHub CI success/failure gates, Vercel deployment, the live URL and authenticated
-remote persistence checks remain **NOT EXECUTED** until the remote work begins.
-Local test results do not establish that the GitHub runner or Vercel target works.
+## Current lesson references and initial Administrator
 
-## Current Azure status — December 1, 2026
+The supplied Lesson 09 v4.0.0 covers hardening, CI and Release engineering;
+Lesson 10 v2.0.0 covers cloud deployment and acceptance. Their example paths
+and net11.0 commands are adapted to this repository's actual net10.0 target.
+The selected deployment path is hybrid and reuses the existing Azure resources.
 
-Azure for Students has been activated. Logical servers were created in Chile
-Central, Belgium Central and Spain Central, but their free `cemsdb` creation
-attempts failed with `ProvisioningDisabled`. No successful remote database or
-application deployment has been verified. The earlier statement that no
-subscription was supplied is historical and is superseded by this record.
-Azure remains the original Lesson 9 target; CD has since
-been changed to Vercel's direct Git integration at the user's request. The following records the earlier
-Azure setup, whose resources and GitHub secrets have not been deleted.
+`tools/CampusEvents.AdminBootstrap` is an operator-only initial provisioning
+command, separate from the hosted web application. Its procedure was approved
+by the user on 2026-12-02; execution is pending. It requires an empty user table,
+the expected cemsproje/cemsdb schema and verified TLS. It uses Identity to hash
+a newly entered Production password, creates the two application roles and
+assigns only Administrator to the new account in one transaction. It adds no
+sample data, HTTP endpoint, migration or startup seeding.
 
-Azure CLI subsequently created `cems-leyra` on the Windows Free F1 plan
-`cems-leyra-f1` in Spain Central, with HTTPS Only enabled. Its hosting endpoint
-is https://cems-leyra.azurewebsites.net; CEMS has not been deployed there yet.
-The `cems-github-deploy` identity trusts this repository's immutable OIDC subject
-for `main` and has Website Contributor scoped only to this Web App. All three
-required GitHub Actions secrets and `AZURE_WEBAPP_NAME` are configured.
-GitHub CI/CD execution, the application SQL database and production acceptance
-remain pending; the Spain SQL server currently contains only `master`.
-The CLI retry using General Purpose serverless Gen5 (2 vCores, 0.5 minimum),
-32 GB, `useFreeLimit=true` and `AutoPause` also failed with
-`ProvisioningDisabled`; no application database was created. App Service now
-has `ASPNETCORE_ENVIRONMENT=Production`, minimum TLS 1.2 and FTPS disabled.
-Deployment remains blocked by Lesson 9 Step 3's required free SQL offer and
-Step 5's requirement to apply the schema before the first application deployment.
+Build it with `dotnet build tools/CampusEvents.AdminBootstrap -c Release`.
+On Windows, the authorized operator may pass `--credential-file` followed by
+the path to a PSCredential CLIXML encrypted by Windows for that same user and
+computer. Only the local path appears in arguments; the tool decrypts it in
+memory. Alternatively supply `CEMS_BOOTSTRAP_CONNECTION` privately in the
+process environment using migration authority. Run the built console program
+interactively. Do not put the connection value in command arguments,
+tracked files, GitHub Actions or the Web App. The console asks for a new email,
+hidden password, repeated password and explicit confirmation. Existing users
+or an unexpected schema stop the initial-only procedure. Never reuse the
+Development credentials. Record success without copying passwords or email
+addresses into public evidence.
+
+Local static-asset verification after removing unnecessary UseStaticFiles:
+CSS is served by MapStaticAssets, with query fingerprinting from
+asp-append-version, gzip (1919 bytes), Cache-Control no-cache and ETag-based
+304 revalidation. Browser Network/cache and deployed observations remain
+separate checks; no public immutable policy is applied to personalized HTML.

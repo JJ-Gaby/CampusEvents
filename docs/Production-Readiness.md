@@ -1,6 +1,94 @@
 # Production readiness — Lesson 09
 
+## Current release and deployment status — 2026-12-02
+
+Baseline: Lesson 09 v4.0.0 and Lesson 10 v2.0.0. The supplied examples are
+adapted to the actual net10.0 application, existing paths and EF Core 10.0.13;
+no framework upgrade or replacement application is required. The selected path
+is hybrid: existing Azure resources and separately reviewed schema preparation,
+then GitHub Actions CI and OIDC application deployment.
+
+- Azure SQL cemsdb is Online on cemsproje in Spain Central: Basic, 5 DTU, 2 GB.
+  The user approved the credit-backed fallback after free provisioning failed;
+  the portal estimate is USD 4.90/month, not a hard USD 5 lifetime limit.
+- Four reviewed migrations are applied; latest is
+  20261116173323_EnforceCategoryNameUniqueness. No Development seeds ran remotely.
+- cems_runtime has reader/writer roles and verified absence of db_owner,
+  CREATE TABLE and ALTER on Events. Its connection is stored only in protected
+  App Service settings. Migration authority is separate.
+- cems-leyra uses Windows Free F1, .NET 10, Production, HTTPS Only, TLS 1.2
+  minimum and disabled FTPS. Its current outbound IPs have single-address SQL
+  firewall rules; broad Allow Azure services is not enabled.
+- Puerto Rico campus time uses validated SA Western Standard Time, independently
+  of the host zone. Three fixed-clock tests cover seasonal offset and exact start.
+- Final local regression passed 144/144 (8m38s), with zero failures/skips,
+  after removing unnecessary static middleware. Release build/publish succeeded.
+- Local Production against the real Azure SQL runtime user: Events/Login 200,
+  generic Error 500; CSS gzip 200 (1919 bytes), ETag revalidation 304. Rendered
+  CSS uses asp-append-version query fingerprinting and observed Cache-Control
+  no-cache. These are HTTP-client observations, not a deployed browser cache test.
+- The operator-only initial Administrator tool is prepared and its procedure is
+  explicitly approved by the user. It is pending private interactive execution;
+  compilation and missing-credential refusal are verified. No public endpoint,
+  startup seeding or automatic privilege grant is added to the web application.
+- Azure CD is prepared locally. No successful CEMS Azure deployment or hosted
+  acceptance is claimed. The existing open PR and remote CI precede these edits.
+- Vercel repository deployment files are removed. Its external GitHub integration
+  remains connected; it is no longer the selected hosting path.
+
+Remaining release evidence: deliberate remote CI failure and repair, final CI
+artifact and checksum, actual Azure CD, all hosted role workflows, runtime writes,
+refresh/restart persistence, cookies/key custody and host diagnostics, two major
+browsers/keyboard/viewports, deployed static-asset and performance observations.
+Institutional retention, recovery objectives and identity governance are recorded
+as unresolved policies, not invented approvals. No videos have been supplied.
+
+The dated material below is historical evidence. Statements about missing SQL,
+Vercel as the current target, old test counts or an undecided time zone describe
+their original checkpoint and do not override this current status.
+
+## Historical evidence and original procedures
+
+## Current deployment checkpoint — 2026-12-02
+
+The user selected Azure App Service to follow Lesson 09. Azure SQL `cemsdb`
+on `cemsproje.database.windows.net` is Online in Spain Central: Basic, 5 DTU,
+2 GB, with a portal estimate of USD 4.90/month. This credit-backed fallback
+follows the instructor guidance relayed by the user after the free offer failed.
+The Windows Free F1 Web App is `cems-leyra`:
+https://cems-leyra.azurewebsites.net. CEMS has not yet been deployed there.
+
+The lesson's `.github/workflows/cems-deploy-azure.yml` has been restored locally.
+It calls real-SQL CI, downloads that run's commit-specific Release ZIP, uses
+OIDC scoped to main, deploys the ZIP, and checks HTTPS `/Events`. It does not
+apply migrations. It has not yet been committed, pushed or executed.
+Previous Vercel records below are historical; Vercel is no longer the selected
+application host. Its existing external integration has not been disconnected.
+
+The user specified Puerto Rico time. `CampusTimeZoneId` is explicitly
+`SA Western Standard Time` (UTC-04, no seasonal daylight-saving changes for
+current campus dates), validated at startup. Application eligibility uses the
+injected UTC clock converted to this configured zone, independently of the host
+zone. Stored wall-clock values are not reinterpreted as UTC or migrated.
+
+On 2026-12-02 the operator verified cemsdb had zero user tables and no migration
+history, then applied all four reviewed migrations with separate administrator
+authority. Latest: 20261116173323_EnforceCategoryNameUniqueness. No sample rows
+or Development accounts were seeded. The separate cems_runtime user is created
+and verified with reader/writer roles, without db_owner, CREATE TABLE or ALTER
+on Events. Next: configure the protected App Service connection and agree
+the initial Production Administrator procedure. Then publish and verify actual
+role workflows, permissions, HTTPS, durable keys and persistence after restart.
+Remote acceptance remains incomplete; no functional deployment is claimed.
+
+Historical dated checkpoints below retain their original execution context.
+This checkpoint supersedes statements that the application database is absent,
+that Vercel is the selected target, or that the time zone is undecided.
+
+
 ## Estado actual — 2026-12-01
+
+Evidencia remota posterior: commit 019c31a publicado en lesson-09, PR #1 abierta sin fusionar. CEMS CI run 46790534778 terminó correctamente: 141 aprobadas, 0 fallidas/omitidas; Release y TRX subidos. Check CEMS CI agregado en Vercel para Production; rama main y asignación automática de dominios desactivada mientras falta SQL. Primer build del contenedor correcto, pero /Events devuelve 500 y los logs indican DefaultConnection ausente. No se declara despliegue funcional. Las otras regiones permitidas, Canada Central y North Central US, devolvieron por CLI que SQL provisioning está restringido. El usuario aplazó la decisión sobre PostgreSQL/Neon; SQL Server permanece sin cambios. Esta evidencia sustituye las afirmaciones anteriores de CI no ejecutado o check no configurado.
 
 Destino actual solicitado: Vercel, proyecto campus-events del equipo CEMS, conectado directamente a JJ-Gaby/CampusEvents con acceso limitado al repositorio y preset Container. El contenedor compila la revisión del repositorio; CI conserva las pruebas SQL LocalDB y el artefacto Release. El check CEMS CI debe importarse en Deployment Checks cuando exista su primera ejecución remota; la conexión por sí sola no impone ese bloqueo. No se creó token Vercel. Nuevo intento gratuito en los tres servidores existentes: ProvisioningDisabled en España, Bélgica y Chile. Base SQL, migraciones, conexión runtime y aceptación remota siguen pendientes. Lo siguiente conserva el historial Azure y local.
 
@@ -76,3 +164,51 @@ La barrera de roster sigue siendo Organizer AND (owner OR Administrator). El Adm
 Target net10.0; Identity/EF SQL/Design 10.0.13; Pkcs 9.0.21. Tests: MVC.Testing 10.0.13, TimeProvider.Testing 10.11.0, Test.Sdk 17.14.1, xUnit 2.9.3, runner 3.1.4, coverlet 6.0.4. Se revisó el listado transitivo, incluidos SqlClient 6.1.7, IdentityModel 7.7.1/8.14.0, Azure.Identity 1.17.1 y extensiones Microsoft 10.0.13. Las auditorías de ambos proyectos contra NuGet.org no reportaron vulnerabilidades; no se hicieron actualizaciones sin un hallazgo. Esto no garantiza ausencia futura de avisos: repetir auditoría y validar parches compatibles antes de otra publicación.
 
 Host, URL, credenciales separadas, red/TLS, claves, zona/DST, políticas de datos y recuperación y aprobador no están definidos. No se ejecutan migraciones contra un destino desconocido ni se promueve el artefacto. Ver `Operations-SOP.md` y `Recovery-and-Incident-Response.md`.
+
+### Azure SQL verification — 2026-12-02
+
+All four migrations were applied after confirming an empty cemsdb. The separately
+created cems_runtime has db_datareader/db_datawriter; db_owner, CREATE TABLE and
+ALTER on dbo.Events all returned 0. Its password is protected locally by Windows
+and excluded from Git. App Service secret configuration was subsequently authorized and completed;
+see the dated configuration record below.
+
+A Release binary running locally in Production with cems_runtime against Azure
+SQL returned /Events 200, /Account/Login 200 and /Home/Error 500. This checks actual
+catalog queries with the limited user, not authenticated remote acceptance or
+hosted persistence. The initial local probe omitted the password after reusing
+an opened SqlConnection.ConnectionString; the probe was corrected and repeated.
+No application source change was needed for that probe failure. No sample rows
+or Development users were inserted into Azure SQL.
+
+Three explicit Puerto Rico clock tests passed, including winter/summer UTC-04
+and the exact Event-start boundary with a differently configured host clock.
+The initial sandbox testhost runs could not connect; execution outside the
+sandbox passed the focused tests. Full Release regression passed: 144/144 tests, 0 failures/skips, 9m22s;
+local TRX: test-results/CemsAzurePreparation.trx. This includes the three new
+clock cases; the earlier remote CI run remains a distinct 141-test checkpoint.
+### App Service configuration — 2026-12-02
+
+Following explicit user authorization, cems-leyra now has the protected
+ConnectionStrings__DefaultConnection for cems_runtime, Production environment
+and CampusTimeZoneId=SA Western Standard Time. Only setting names were queried
+for verification; credential values were not printed or added to Git. The
+transient private settings JSON was removed after the successful CLI operation.
+The SQL administrator credential is not configured in the Web App.
+
+The SQL firewall currently permits the migration workstation only. The observed
+Web App outbound addresses are 68.221.224.254 and 68.221.89.1; narrowly scoped
+rules for those addresses are the next authorization checkpoint. The broad
+Allow Azure services rule remains absent. CEMS has not been deployed to this
+Web App, and initial Production Administrator provisioning remains undecided.
+
+### SQL network access — 2026-12-02
+
+After explicit user approval, the SQL server firewall now contains the two
+single-address rules CemsWebAppOutbound1 (68.221.224.254) and
+CemsWebAppOutbound2 (68.221.89.1), matching cems-leyra's observed outbound IPs.
+The pre-existing migration-workstation rule is retained. CLI verification
+returned those three rules only: no 0.0.0.0 Allow Azure services rule and no
+open address range. End-to-end hosted SQL access still requires deployment
+and its HTTPS acceptance checks; firewall configuration alone is not evidence
+of a working hosted application.
