@@ -70,7 +70,9 @@
 
 **Document version:** 1.4.0
 
-**Approval status:** v1.3.3 approved baseline; v1.4.0 proposed CR-005 pending approval
+**Approval status:** v1.4.0, including CR-005, is the approved acceptance baseline specified by Lesson 09 v4.0.0.
+
+The revision-history entry below preserves the original proposal status at publication. Its pending-approval wording is superseded by the acceptance baseline explicitly stated in Lesson 09 v4.0.0; no separate reviewer name or approval date is inferred.
 
 Version 1.0 is the semester baseline. Later approved requirement changes should be associated with a Change Request identifier such as `CR-001`. Existing requirement identifiers should remain stable. Retired requirements are marked retired; their identifiers are not silently reassigned to different behavior.
 

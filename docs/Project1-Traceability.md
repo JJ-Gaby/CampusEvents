@@ -1,6 +1,111 @@
 # Project 1 — CEMS traceability and acceptance evidence
 
-## Current release and deployment status — 2026-12-02
+## Capstone review and hosted performance — 2026-12-02
+
+The supplied Capstone Instructions v1.2.0 (Revision 2026.11.23.1) were read
+from the original Downloads file. The file is now available; earlier statements
+that it could not be found are historical. Video production is excluded from
+the current user request. Its two videos, readable captions, webcam and accessible
+YouTube links remain student delivery requirements.
+
+The public repository was cloned into a separate ignored directory. `dotnet
+restore CampusEvents.slnx` and `dotnet build CampusEvents.slnx -c Release
+--no-restore` succeeded there, with zero warnings/errors and no Production
+credentials. CI run 46933952033 already demonstrates 144/144 passing tests from
+GitHub checkout and a successful gated Azure deployment. The public deployed
+catalog returned HTTP 200 during this review.
+
+The user explicitly approved the temporary hosted performance test. The actual
+dataset was 500 Events and 2,000 Registrations in cemsdb, including existing
+rows. Five temporary identities had no password, login or role membership.
+Requests used one sequential HTTPS client from the workstation to the real
+Windows F1 / SQL Basic 5-DTU deployment at commit 6e95c4d, reading the entire
+response. One warmup and five measured requests were made for each route.
+
+| Route | Median (ms) | Maximum measured (ms) |
+| --- | ---: | ---: |
+| Public catalog | 143.38 | 272.69 |
+| Event Details | 164.26 | 201.39 |
+| Search | 209.73 | 275.72 |
+| Category filter, page 2, size 25 | 142.42 | 172.11 |
+| Page 3, size 50 | 202.47 | 217.07 |
+
+NFR-PER-001 passed this authorized single-user classroom check against its
+approximate two-second target. This measures network plus server/SQL and body
+transfer, not full browser paint or a multi-user load SLA. All 30 requests
+returned 200; the initial catalog warmup took 1,041.55 ms. Only fixture-owned
+rows were removed in cleanup. Counts of Events, Registrations, AspNetUsers and
+Categories returned to their pre-test values. Raw non-secret timings are in
+ignored `artifacts/hosted-performance-result.json`.
+
+Production logging review found the Azure application file provider missing.
+`Microsoft.Extensions.Logging.AzureAppServices` 10.0.13 and
+`AddAzureWebAppDiagnostics()` were added for the host's filesystem log sink.
+The existing method/path/status/duration allowlist is preserved. The provider
+is inactive outside Azure. No Blob service or monitoring workspace was added.
+Release compilation passed, and the full-solution dependency audit reported no
+known vulnerable packages. This source change still requires the gated deployment
+and actual hosted log verification before its production status can be closed.
+
+Budget cems-monthly-credit was read back from Azure: monthly resource-group
+budget USD 5, Actual notifications at 100% and 200%, both enabled with the
+approved recipient. They warn at USD 5/USD 10 and do not cap spending.
+
+The logging-provider change passed Release build with zero warnings/errors and
+the complete isolated relational/HTTP suite: 144 passed, zero failed/skipped,
+10m31s (`test-results/CemsReleaseReview.trx`, ignored). The private hosted
+verification console is a separate ignored operator tool, not a new application
+endpoint or a committed project requirement.
+
+Lesson 01's temporary exercises were replayed on detached historical commit
+7d1e8bd in an ignored worktree, not on the current application. Its original
+test passed; an intentionally incorrect expected title failed; restoring the
+assertion passed again. Changing `@model string` to `@model int` produced the
+expected Development 500 InvalidOperationException. Restoring the view returned
+200 and the controller's title. Home/Privacy returned 200 with its Privacy
+heading and shared navigation, without redirect. All temporary source changes
+were restored and the test processes stopped. These are observations made on
+2026-12-02, not a claim about when the original lesson exercise was performed.
+
+## Current acceptance status — 2026-12-02
+
+CEMS is deployed at https://cems-leyra.azurewebsites.net/Events.
+Main deployment commit: 6e95c4dbec985daf87984cf2e66465d30e53618e.
+The gated CI/CD run completed successfully:
+https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033.
+Its 144 SQL/HTTP tests passed (0 failures/skips, 9m58s); OIDC deployment and
+HTTPS smoke passed. Release ZIP SHA-256:
+B72FDB7DE4344485437019A152616151C432FDBCC424D0C458184290287D51AB.
+
+Initial Administrator provisioning, SQL schema, limited runtime, protected
+connection, narrow firewall and Puerto Rico time are verified. The user approved
+App Service's default persistent key repository for this classroom deployment,
+with its lack of additional Data Protection encryption at rest recorded as a
+limitation. Hosted public HTTP/error/authorization-challenge/static checks passed.
+The separate deliberate CI failure and successful recovery were observed; the
+exercise PR was closed without merging.
+
+Hosted role/workflow writes were exercised using the user-selected verification
+accounts: Identity, Organizer grants, Category rules, ownership, publish, roster
+permissions, registration/duplicate/capacity guards, cancellation and antiforgery.
+The Draft was deleted; a verifier assertion incorrectly matched its success
+notice and was corrected. SQL independently confirmed the deletion and cleanup
+of the Administrator's temporary Organizer membership. Two Events and one
+Registration remained identical after restart. A separate private check confirmed
+that the same Secure/HttpOnly Administrator cookie survived another restart
+without login. No password or cookie value is included in public evidence.
+
+Acceptance remains PARTIAL for full per-role browser/keyboard/viewport coverage
+and remaining manual delivery observations. The authorized hosted performance
+check passed with 500 Events and 2,000 Registrations; see Project1-Traceability. Two browsers were observed locally; that is not full hosted role
+coverage. Monthly cost alerts for the cemsproj resource group are configured
+and verified at USD 5 and USD 10, using the user-approved recipient. These
+notifications are not a spending cap; email delivery has not been tested.
+The final capstone instructions were reviewed; delivery videos are excluded from the current work and have not been supplied.
+Earlier dated checkpoints below are historical, including statements that SQL,
+Administrator provisioning, Azure deployment or CI recovery were still pending.
+
+## Historical release preparation — 2026-12-02
 
 Baseline: Lesson 09 v4.0.0 and Lesson 10 v2.0.0. The supplied examples are
 adapted to the actual net10.0 application, existing paths and EF Core 10.0.13;
@@ -49,7 +154,7 @@ their original checkpoint and do not override this current status.
 
 ## Historical evidence and original procedures
 
-## Current deployment checkpoint — 2026-12-02
+## Historical deployment preparation — 2026-12-02
 
 The user selected Azure App Service to follow Lesson 09. Azure SQL `cemsdb`
 on `cemsproje.database.windows.net` is Online in Spain Central: Basic, 5 DTU,
@@ -229,3 +334,106 @@ Remote CI was explicitly dispatched after the PR events did not start runs:
 https://github.com/JJ-Gaby/CampusEvents/actions/runs/46932524704 (disposable
 failure gate) and https://github.com/JJ-Gaby/CampusEvents/actions/runs/46932551349
 (lesson-10). Both were observed in progress; final results remain pending.
+
+## Remote CI failure/recovery and Release evidence — 2026-12-02
+
+- Deliberate failure: run 46932524704, commit 2ad7979, 1 expected failure,
+  141 passes, 0 skipped. The named ControlledFailureDemonstratesCiGate assertion
+  caused the failure. TRX upload succeeded; publish, ZIP and Release upload were
+  skipped. https://github.com/JJ-Gaby/CampusEvents/actions/runs/46932524704
+- Recovery: run 46933816218, commit a7bcbee, 141/141 passed (9m36s). Release
+  publication succeeded. ZIP SHA-256:
+  66430B19652DD5A3D44BC85A666FD8AF38E02B7AEBC713E24E091FA0D45D7622.
+  https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933816218
+- PR #2 was closed without merge; the exercise branch remains for inspection.
+  Its original baseline has 141 tests and is separate from the selected release.
+- Selected branch Release: run 46932792220, commit 9449b62, 144/144 passed
+  (9m32s), 0 failures/skips. The downloaded inner cems-release.zip was locally
+  hashed and matched A62EDA1AD8D63D0B30447F6872696AAF81AE563BB71833D8DA646BA25894DEFA.
+  https://github.com/JJ-Gaby/CampusEvents/actions/runs/46932792220
+- The user explicitly authorized merging PR #3 and initiating Azure deployment.
+  It was merged as 6e95c4dbec985daf87984cf2e66465d30e53618e. Deployment workflow
+  46933952033 runs CI again before OIDC deployment of its own ZIP; that run's
+  result and digest are separate from the branch Release above.
+
+## Browser observations — local Release, 2026-12-02
+
+Edge 158.0.4370.45 and Opera 141.0.6089.33 both rendered the anonymous Events
+page and its empty-state message using the real Azure SQL runtime connection.
+Local HTTP URL: 127.0.0.1:5298/Events. No role login or public Azure browser
+acceptance is implied. Edge showed Search, Category, page-size, Apply and Clear;
+Tab moved visible focus from Search to Category. At emulated 400x800 the form
+stacked within the viewport with visible controls; desktop widths were also
+observed. Opera displayed the public controls at its desktop window width.
+Edge Network showed the public query-fingerprinted site.css, 8.8 kB resource
+size and 299 B transferred during a revalidation observation. The detail header
+inspection was interrupted by user input; no browser header/cache-hit result is
+invented. HTTP-client gzip/ETag/304 and isolated cache-busting evidence remains
+separately recorded. Full per-role keyboard, browser and deployed checks remain
+pending until actual execution.
+
+## Azure deployment observed — 2026-12-02
+
+User-authorized PR #3 merge: 6e95c4dbec985daf87984cf2e66465d30e53618e.
+CEMS Azure Deploy run 46933952033 completed successfully. Its reusable CI passed
+144 tests, 0 failures/skips (9m58s), then produced its own Release ZIP:
+B72FDB7DE4344485437019A152616151C432FDBCC424D0C458184290287D51AB.
+OIDC authentication succeeded, the same run's ZIP deployed to cems-leyra, and the
+workflow HTTPS /Events smoke test passed. No migration ran in CD.
+Run: https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033
+Application: https://cems-leyra.azurewebsites.net/Events
+
+Independent hosted GET verification returned Events/Login/Register 200, generic
+Error 500 with no-store/no-cache and no tested diagnostic disclosures, nonexistent
+Details 404, invalid pageSize 400, and protected Organizer/Administrator/My
+Registrations routes 302 to Login. HSTS is present. Public CSS returns gzip 200
+(1903 transferred content bytes) and ETag conditional GET 304, Cache-Control
+no-cache. These are live HTTP observations, not proof of authenticated role
+workflows or browser cache hits. No role-write or restart acceptance is claimed yet.
+
+Azure SQL short-term retention was observed as 7 days, differential backup
+interval 24 hours. This is configured policy evidence, not a remote restore test.
+No backup tier, retention value or billable resource was changed by that query.
+
+## Hosted workflow and restart verification — 2026-12-02
+
+The user ran the private hosted verifier using the three requested verification
+accounts. Its partial result records successful login, registration, Organizer
+grants, secure/HttpOnly Identity cookie, category creation/duplicate refusal,
+owned Draft create/edit/publish, foreign Edit/roster 404, registration/duplicate/
+capacity guards, owner roster, Administrator-only denial and dual-role exception,
+antiforgery refusal, Participant cancellation and Administrator cancellation.
+The final Draft-deletion assertion falsely matched the deleted title in the
+success notice. The verifier was corrected to inspect Event articles only.
+Independent SQL read verified zero disposable Drafts, two verification Events,
+one Registration, two Organizers and zero Administrators with Organizer.
+The completed checks were not repeated and no duplicate data was created.
+
+At the user's explicit request, cems-leyra was restarted with Azure CLI. A
+before/after comparison of Event IDs, titles, status, owner, capacity/category
+and Registration IDs, Event/User relationships and CreatedAt was identical.
+Two verification Events and one Registration persisted. The hosted catalog
+recovered HTTP 200 with CEMS HTML and persisted Event Details returned 200.
+Private comparison snapshots are ignored artifacts, not committed evidence.
+This verifies data persistence and application recovery. A pre-restart browser
+login cookie was not available for replay, so session-cookie persistence across
+restart remains unverified; SQL row persistence does not prove that property.
+
+## Authentication persistence and invariant review — 2026-12-02
+
+The user privately authenticated the session-only verifier and confirmed one
+restart. Before restart, the Administrator route returned 200 and the Identity
+cookie was Secure/HttpOnly. The Azure CLI restart completed. The same in-memory
+cookie then obtained Administrator route 200 without another login. The verifier
+saved only PASS labels; no password or cookie was persisted for this check.
+Local evidence: artifacts/hosted-session-result.json (ignored).
+
+Read-only SQL invariant review: four applied migrations, zero duplicate
+(UserId,EventId) registrations, zero Events over capacity and zero disposable
+verification Drafts. Repeated hosted public GET/error/authorization/static checks
+passed. Configured SQL backup retention remains 7 days; no remote restore is
+claimed. The cems-monthly-credit resource-group budget was created and read
+back on 2026-12-02: USD 5 monthly, enabled Actual notifications at 100%
+(USD 5) and 200% (USD 10), with the user-approved recipient. Email delivery
+has not been tested. Alerts are not a spending cap. Actual credit balance
+was not inferred from the subscription name or price estimate.

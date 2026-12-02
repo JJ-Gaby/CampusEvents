@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Logging.AddAzureWebAppDiagnostics();
+
 builder.Services.AddControllersWithViews();
 var campusTimeZoneId = builder.Configuration["CampusTimeZoneId"]
 	?? throw new InvalidOperationException("CampusTimeZoneId must be configured.");
