@@ -1,42 +1,33 @@
 # Campus Events Management System (CEMS)
 
-## Current acceptance status — 2026-12-02
+## Verified Azure release — 2026-12-02
 
-CEMS is deployed at https://cems-leyra.azurewebsites.net/Events.
-Main deployment commit: 6e95c4dbec985daf87984cf2e66465d30e53618e.
-The gated CI/CD run completed successfully:
-https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033.
-Its 144 SQL/HTTP tests passed (0 failures/skips, 9m58s); OIDC deployment and
-HTTPS smoke passed. Release ZIP SHA-256:
-B72FDB7DE4344485437019A152616151C432FDBCC424D0C458184290287D51AB.
+Live catalog: https://cems-leyra.azurewebsites.net/Events.
+Recorded application release: 4151a21dcc9fcd9fe93ef618ee3d2aa691504191.
+CI/CD: https://github.com/JJ-Gaby/CampusEvents/actions/runs/46992306942.
+All 144 SQL/HTTP tests passed (zero failures/skips, 10m15s). The same run's
+Release ZIP passed the automated checksum gate, OIDC deployment and HTTPS smoke.
+Downloaded ZIP SHA-256 was independently verified:
+1199C6A0ECEBB245B13CC2DA009E9E2CBA8F2943CF2A0DBF682C311CD4313A49.
 
-Initial Administrator provisioning, SQL schema, limited runtime, protected
-connection, narrow firewall and Puerto Rico time are verified. The user approved
-App Service's default persistent key repository for this classroom deployment,
-with its lack of additional Data Protection encryption at rest recorded as a
-limitation. Hosted public HTTP/error/authorization-challenge/static checks passed.
-The separate deliberate CI failure and successful recovery were observed; the
-exercise PR was closed without merging.
+Hosted role workflows, data/session persistence across restart, protected SQL
+runtime, Puerto Rico time and safe HTTP 200/429/500 logs were verified.
+Representative browser checks used Edge 158.0.4370.45 and Opera 141.0.6089.33;
+Edge additionally exercised Organizer/Participant forms, keyboard and 400px
+mobile layouts. Scope, measurements and limits are in Project1-Traceability.
+The logging-enabled release passed the authorized 500-Event/2,000-Registration
+single-client performance check; maximum measured response was 220.51 ms.
+All temporary verification rows were removed. Cost alerts at USD 5/USD 10 are
+configured; they do not cap spending.
 
-Hosted role/workflow writes were exercised using the user-selected verification
-accounts: Identity, Organizer grants, Category rules, ownership, publish, roster
-permissions, registration/duplicate/capacity guards, cancellation and antiforgery.
-The Draft was deleted; a verifier assertion incorrectly matched its success
-notice and was corrected. SQL independently confirmed the deletion and cleanup
-of the Administrator's temporary Organizer membership. Two Events and one
-Registration remained identical after restart. A separate private check confirmed
-that the same Secure/HttpOnly Administrator cookie survived another restart
-without login. No password or cookie value is included in public evidence.
+The unused campus-events project in Vercel was deleted with explicit approval;
+Azure and GitHub were retained. Classroom limitations remain documented:
+default App Service key custody without additional Data Protection encryption
+at rest, temporary filesystem diagnostics, and no claimed remote restore or
+institutional-policy approval. Video production is excluded from this work;
+the Capstone's two videos and reviewed captions remain student deliverables.
+Earlier dated checkpoints below describe their original state.
 
-Acceptance remains PARTIAL for full per-role browser/keyboard/viewport coverage
-and remaining manual delivery observations. The authorized hosted performance
-check passed with 500 Events and 2,000 Registrations; see Project1-Traceability. Two browsers were observed locally; that is not full hosted role
-coverage. Monthly cost alerts for the cemsproj resource group are configured
-and verified at USD 5 and USD 10, using the user-approved recipient. These
-notifications are not a spending cap; email delivery has not been tested.
-The final capstone instructions were reviewed; delivery videos are excluded from the current work and have not been supplied.
-Earlier dated checkpoints below are historical, including statements that SQL,
-Administrator provisioning, Azure deployment or CI recovery were still pending.
 
 Course Project #1 — server-rendered ASP.NET Core MVC application.
 
@@ -222,13 +213,7 @@ Generated artifacts are ignored. Deployment uses a host-approved protected
 `ConnectionStrings__DefaultConnection`, Production environment, separate
 migration authority, appropriate runtime, persistent protected Data Protection
 keys, HTTPS/trusted-proxy configuration and an approved time-zone/DST policy.
-Lesson 9 v2.6 specifies Windows Azure App Service (.NET 10, Free F1) and Azure
-SQL Database when the subscription is eligible for the free offer. The approved
-Basic credit-backed fallback and current deployment progress are recorded below.
-Local timings and browser samples do not certify the Azure host.
-Browser evidence distinguishes Edge
-from the integrated Chromium client; a second major desktop brand remains to
-be tested before claiming full compatibility.
+Lesson 10 v2.0.0 defines the selected Azure App Service/SQL hybrid path. This project retains net10.0 and uses the approved SQL Basic credit-backed fallback. Hosted browser, performance, diagnostics and release evidence are recorded in [Project1-Traceability](docs/Project1-Traceability.md).
 
 ## Reproduce the Azure deployment
 
@@ -282,50 +267,6 @@ credentials or participant rosters. Audit both projects with `dotnet package
 list --include-transitive --vulnerable` using the appropriate `--project`,
 review compatible fixes, and rebuild/retest before another Release.
 
-## Historical deployment preparation checkpoint — 2026-12-02
-
-This checkpoint predates the successful deployment recorded at the top of this
-README. Its pending statements describe that earlier stage.
-
-The user selected Azure App Service to follow Lesson 09. Azure SQL `cemsdb`
-on `cemsproje.database.windows.net` is Online in Spain Central: Basic, 5 DTU,
-2 GB, with a portal estimate of USD 4.90/month. This credit-backed fallback
-follows the instructor guidance relayed by the user after the free offer failed.
-The Windows Free F1 Web App is `cems-leyra`:
-https://cems-leyra.azurewebsites.net. CEMS has not yet been deployed there.
-
-The lesson's `.github/workflows/cems-deploy-azure.yml` has been restored locally.
-It calls real-SQL CI, downloads that run's commit-specific Release ZIP, uses
-OIDC scoped to main, deploys the ZIP, and checks HTTPS `/Events`. It does not
-apply migrations. It has not yet been committed, pushed or executed.
-Vercel is no longer the selected application host; its repository deployment
-files have been removed. Its external GitHub integration remains connected.
-
-The user specified Puerto Rico time. `CampusTimeZoneId` is explicitly
-`SA Western Standard Time` (UTC-04, no seasonal daylight-saving changes for
-current campus dates), validated at startup. Application eligibility uses the
-injected UTC clock converted to this configured zone, independently of the host
-zone. Stored wall-clock values are not reinterpreted as UTC or migrated.
-
-On 2026-12-02 the operator verified cemsdb had zero user tables and no migration
-history, then applied all four reviewed migrations with separate administrator
-authority. Latest: 20261116173323_EnforceCategoryNameUniqueness. No sample rows
-or Development accounts were seeded. The separate cems_runtime user is created
-and verified with reader/writer roles, without db_owner, CREATE TABLE or ALTER
-on Events. Next: configure the protected App Service connection and agree
-the initial Production Administrator procedure. Then publish and verify actual
-role workflows, permissions, HTTPS, durable keys and persistence after restart.
-Remote acceptance remains incomplete; no functional deployment is claimed.
-
-Historical dated checkpoints below retain their original execution context.
-This checkpoint supersedes statements that the application database is absent,
-that Vercel is the selected target, or that the time zone is undecided.
-
-Local verification on 2026-12-02: Release build/publish succeeded; 144/144 tests
-passed with 0 failures/skips (9m22s). A local Production process using the limited
-Azure SQL runtime user returned /Events 200 and /Account/Login 200; the generic
-error route returned 500. App Service deployment and remote acceptance remain pending.
-
 ## Current lesson references and initial Administrator
 
 The supplied Lesson 09 v4.0.0 covers hardening, CI and Release engineering;
@@ -358,5 +299,6 @@ addresses into public evidence.
 Local static-asset verification after removing unnecessary UseStaticFiles:
 CSS is served by MapStaticAssets, with query fingerprinting from
 asp-append-version, gzip (1919 bytes), Cache-Control no-cache and ETag-based
-304 revalidation. Browser Network/cache and deployed observations remain
-separate checks; no public immutable policy is applied to personalized HTML.
+304 revalidation. Hosted Network observations additionally verified Brotli
+compression, CSS revalidation and favicon disk-cache reuse. No public immutable
+cache policy is applied to personalized HTML.

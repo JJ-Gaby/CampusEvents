@@ -1,6 +1,86 @@
 # Project 1 — CEMS traceability and acceptance evidence
 
-## Capstone review and hosted performance — 2026-12-02
+## Delivery verification checkpoint — 2026-12-02
+
+PR #4 was merged with explicit user approval. Application commit 4151a21 passed
+the full 144-test suite in Azure Deploy run 46992306942 (10m15s, zero failures
+or skipped cases). CI generated the ZIP and checksum file; CD verified that
+same run's ZIP before OIDC login, deployed it and passed the HTTPS check.
+The downloaded Release independently matched its checksum:
+1199C6A0ECEBB245B13CC2DA009E9E2CBA8F2943CF2A0DBF682C311CD4313A49.
+Artifacts expire on 2026-12-16; the operator retains downloaded evidence privately.
+
+Post-release HTTP checks passed: Events/Login/Register 200, controlled Error
+500 with no-store/no-cache and no sensitive diagnostics, missing Details 404,
+invalid page size 400, protected anonymous routes challenged through Login,
+HSTS, gzip CSS 200 and conditional CSS 304.
+
+The actual App Service application log archive contained the HTTP logging
+category, duration and status codes 200/429/500. Six invalid logins to a new
+nonexistent fictional identity produced 200,200,200,200,200,429. Neither the
+unique fictional email/password canaries nor Authorization/Cookie/Set-Cookie,
+request/response body fields or password assignments appeared in the inspected
+application logs. The archive stays ignored; only aggregate results are retained
+in artifacts/hosted-logging-result.json. This closes the earlier missing-sink gap.
+
+Browser evidence accumulated on the deployed application: public catalog and
+Administrator navigation in Edge 158.0.4370.45 and independently in Opera
+141.0.6089.33. Edge showed mixed-owner Published/Cancelled oversight and Category
+management. Separate disposable Organizer/Participant accounts were prepared
+through Identity using operator SQL authority solely for visual fixtures; this
+setup does not substitute for the separately observed protected role-grant forms.
+Organizer navigation showed owned Draft/Published events, create/edit/delete,
+publish/cancel and roster links. Create Event had associated labels; submitting
+an incomplete form preserved its Title and focused the required Description.
+Tab moved from Description to Category with visible focus. At 400x800, form,
+roster, Details and My Registrations had content width 385px within 400px.
+Participant navigation omitted Organizer/Administrator controls. Enter on
+Register produced visible confirmation and changed current/remaining from 0/2
+to 1/1. My Registrations retained the row after an actual refresh. Enter on
+Cancel My Registration removed that row and displayed released-place feedback.
+An attempted final Details navigation timed out, so no additional post-cancel
+Details observation is claimed. Both fixture accounts, their Category, two
+Events and all associated registrations were subsequently removed.
+
+These are representative browser/keyboard observations, not an exhaustive
+every-action-in-every-browser matrix or a screen-reader certification. The
+complete HTTP/SQL suite and separate hosted workflow checks cover additional
+business-rule and authorization boundaries.
+
+Performance was repeated after the logging-enabled application was deployed,
+using the authorized 500 Events/2,000 Registrations, one sequential HTTPS client,
+one warmup and five measured full-body GETs per route:
+
+| Route | Median ms | Maximum measured ms |
+| --- | ---: | ---: |
+| /Events | 161.46 | 210.54 |
+| /Events?categoryId=5&page=2&pageSize=25 | 146.90 | 176.38 |
+| /Events?page=3&pageSize=50 | 203.54 | 220.51 |
+| /Events?search=Campus | 203.88 | 204.74 |
+| /Events/Details/505 | 204.27 | 204.66 |
+
+The approximate two-second single-user target passed. Only fixture-owned rows
+were removed and all four baseline table counts were restored. Temporary
+single-IP operator firewall rules were removed; only the two Web App outbound
+rules and the pre-existing workstation rule remain. This repeat supersedes the
+earlier performance checkpoint for the recorded application release; earlier
+numbers remain historical. Raw timings are ignored artifacts.
+
+With explicit immediate confirmation, the unused campus-events project under
+Vercel team CEMS (cems6) was deleted. The dashboard returned
+?projectDeleted=campus-events and an empty Projects list. This retires its old
+deployments, domains and environment settings; Azure and GitHub remain intact.
+No claim is made that the Vercel account or account-wide GitHub App was removed.
+
+The final Capstone file was reviewed. Videos, captions and YouTube links remain
+student deliverables and were explicitly excluded from the requested execution.
+Unspecified institutional retention/governance and remote-restore approval are
+recorded limitations, not invented approvals or failed application features.
+
+## Earlier capstone review and hosted performance — 2026-12-02
+
+The following records the preceding review stage. The delivery checkpoint above
+supersedes its pending logging/deployment statements and earlier timings.
 
 The supplied Capstone Instructions v1.2.0 (Revision 2026.11.23.1) were read
 from the original Downloads file. The file is now available; earlier statements
@@ -103,43 +183,34 @@ heading and shared navigation, without redirect. All temporary source changes
 were restored and the test processes stopped. These are observations made on
 2026-12-02, not a claim about when the original lesson exercise was performed.
 
-## Current acceptance status — 2026-12-02
+## Verified Azure release — 2026-12-02
 
-CEMS is deployed at https://cems-leyra.azurewebsites.net/Events.
-Main deployment commit: 6e95c4dbec985daf87984cf2e66465d30e53618e.
-The gated CI/CD run completed successfully:
-https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033.
-Its 144 SQL/HTTP tests passed (0 failures/skips, 9m58s); OIDC deployment and
-HTTPS smoke passed. Release ZIP SHA-256:
-B72FDB7DE4344485437019A152616151C432FDBCC424D0C458184290287D51AB.
+Live catalog: https://cems-leyra.azurewebsites.net/Events.
+Recorded application release: 4151a21dcc9fcd9fe93ef618ee3d2aa691504191.
+CI/CD: https://github.com/JJ-Gaby/CampusEvents/actions/runs/46992306942.
+All 144 SQL/HTTP tests passed (zero failures/skips, 10m15s). The same run's
+Release ZIP passed the automated checksum gate, OIDC deployment and HTTPS smoke.
+Downloaded ZIP SHA-256 was independently verified:
+1199C6A0ECEBB245B13CC2DA009E9E2CBA8F2943CF2A0DBF682C311CD4313A49.
 
-Initial Administrator provisioning, SQL schema, limited runtime, protected
-connection, narrow firewall and Puerto Rico time are verified. The user approved
-App Service's default persistent key repository for this classroom deployment,
-with its lack of additional Data Protection encryption at rest recorded as a
-limitation. Hosted public HTTP/error/authorization-challenge/static checks passed.
-The separate deliberate CI failure and successful recovery were observed; the
-exercise PR was closed without merging.
+Hosted role workflows, data/session persistence across restart, protected SQL
+runtime, Puerto Rico time and safe HTTP 200/429/500 logs were verified.
+Representative browser checks used Edge 158.0.4370.45 and Opera 141.0.6089.33;
+Edge additionally exercised Organizer/Participant forms, keyboard and 400px
+mobile layouts. Scope, measurements and limits are in Project1-Traceability.
+The logging-enabled release passed the authorized 500-Event/2,000-Registration
+single-client performance check; maximum measured response was 220.51 ms.
+All temporary verification rows were removed. Cost alerts at USD 5/USD 10 are
+configured; they do not cap spending.
 
-Hosted role/workflow writes were exercised using the user-selected verification
-accounts: Identity, Organizer grants, Category rules, ownership, publish, roster
-permissions, registration/duplicate/capacity guards, cancellation and antiforgery.
-The Draft was deleted; a verifier assertion incorrectly matched its success
-notice and was corrected. SQL independently confirmed the deletion and cleanup
-of the Administrator's temporary Organizer membership. Two Events and one
-Registration remained identical after restart. A separate private check confirmed
-that the same Secure/HttpOnly Administrator cookie survived another restart
-without login. No password or cookie value is included in public evidence.
+The unused campus-events project in Vercel was deleted with explicit approval;
+Azure and GitHub were retained. Classroom limitations remain documented:
+default App Service key custody without additional Data Protection encryption
+at rest, temporary filesystem diagnostics, and no claimed remote restore or
+institutional-policy approval. Video production is excluded from this work;
+the Capstone's two videos and reviewed captions remain student deliverables.
+Earlier dated checkpoints below describe their original state.
 
-Acceptance remains PARTIAL for full per-role browser/keyboard/viewport coverage
-and remaining manual delivery observations. The authorized hosted performance
-check passed with 500 Events and 2,000 Registrations; see Project1-Traceability. Two browsers were observed locally; that is not full hosted role
-coverage. Monthly cost alerts for the cemsproj resource group are configured
-and verified at USD 5 and USD 10, using the user-approved recipient. These
-notifications are not a spending cap; email delivery has not been tested.
-The final capstone instructions were reviewed; delivery videos are excluded from the current work and have not been supplied.
-Earlier dated checkpoints below are historical, including statements that SQL,
-Administrator provisioning, Azure deployment or CI recovery were still pending.
 
 ## Historical release preparation — 2026-12-02
 

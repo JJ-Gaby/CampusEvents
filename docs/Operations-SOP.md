@@ -1,42 +1,65 @@
 # SOP — publicación y cambio de CEMS
 
-## Current acceptance status — 2026-12-02
+## Verified Azure release — 2026-12-02
 
-CEMS is deployed at https://cems-leyra.azurewebsites.net/Events.
-Main deployment commit: 6e95c4dbec985daf87984cf2e66465d30e53618e.
-The gated CI/CD run completed successfully:
-https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033.
-Its 144 SQL/HTTP tests passed (0 failures/skips, 9m58s); OIDC deployment and
-HTTPS smoke passed. Release ZIP SHA-256:
-B72FDB7DE4344485437019A152616151C432FDBCC424D0C458184290287D51AB.
+Live catalog: https://cems-leyra.azurewebsites.net/Events.
+Recorded application release: 4151a21dcc9fcd9fe93ef618ee3d2aa691504191.
+CI/CD: https://github.com/JJ-Gaby/CampusEvents/actions/runs/46992306942.
+All 144 SQL/HTTP tests passed (zero failures/skips, 10m15s). The same run's
+Release ZIP passed the automated checksum gate, OIDC deployment and HTTPS smoke.
+Downloaded ZIP SHA-256 was independently verified:
+1199C6A0ECEBB245B13CC2DA009E9E2CBA8F2943CF2A0DBF682C311CD4313A49.
 
-Initial Administrator provisioning, SQL schema, limited runtime, protected
-connection, narrow firewall and Puerto Rico time are verified. The user approved
-App Service's default persistent key repository for this classroom deployment,
-with its lack of additional Data Protection encryption at rest recorded as a
-limitation. Hosted public HTTP/error/authorization-challenge/static checks passed.
-The separate deliberate CI failure and successful recovery were observed; the
-exercise PR was closed without merging.
+Hosted role workflows, data/session persistence across restart, protected SQL
+runtime, Puerto Rico time and safe HTTP 200/429/500 logs were verified.
+Representative browser checks used Edge 158.0.4370.45 and Opera 141.0.6089.33;
+Edge additionally exercised Organizer/Participant forms, keyboard and 400px
+mobile layouts. Scope, measurements and limits are in Project1-Traceability.
+The logging-enabled release passed the authorized 500-Event/2,000-Registration
+single-client performance check; maximum measured response was 220.51 ms.
+All temporary verification rows were removed. Cost alerts at USD 5/USD 10 are
+configured; they do not cap spending.
 
-Hosted role/workflow writes were exercised using the user-selected verification
-accounts: Identity, Organizer grants, Category rules, ownership, publish, roster
-permissions, registration/duplicate/capacity guards, cancellation and antiforgery.
-The Draft was deleted; a verifier assertion incorrectly matched its success
-notice and was corrected. SQL independently confirmed the deletion and cleanup
-of the Administrator's temporary Organizer membership. Two Events and one
-Registration remained identical after restart. A separate private check confirmed
-that the same Secure/HttpOnly Administrator cookie survived another restart
-without login. No password or cookie value is included in public evidence.
+The unused campus-events project in Vercel was deleted with explicit approval;
+Azure and GitHub were retained. Classroom limitations remain documented:
+default App Service key custody without additional Data Protection encryption
+at rest, temporary filesystem diagnostics, and no claimed remote restore or
+institutional-policy approval. Video production is excluded from this work;
+the Capstone's two videos and reviewed captions remain student deliverables.
+Earlier dated checkpoints below describe their original state.
 
-Acceptance remains PARTIAL for full per-role browser/keyboard/viewport coverage
-and remaining manual delivery observations. The authorized hosted performance
-check passed with 500 Events and 2,000 Registrations; see Project1-Traceability. Two browsers were observed locally; that is not full hosted role
-coverage. Monthly cost alerts for the cemsproj resource group are configured
-and verified at USD 5 and USD 10, using the user-approved recipient. These
-notifications are not a spending cap; email delivery has not been tested.
-The final capstone instructions were reviewed; delivery videos are excluded from the current work and have not been supplied.
-Earlier dated checkpoints below are historical, including statements that SQL,
-Administrator provisioning, Azure deployment or CI recovery were still pending.
+
+## Hosted diagnostic operation — 2026-12-02
+
+The operator is the repository/Azure owner JJ-Gaby. Application logs are stored
+under App Service's private LogFiles/Application directory through the Azure
+logging provider; the HTTP allowlist contains method, path, status and duration.
+An actual private archive was inspected after release 4151a21 and contained
+200/429/500 records without the unique login email/password canaries or
+authorization/cookie/body fields. Raw archives and credentials remain ignored.
+
+This classroom configuration uses temporary filesystem diagnostics. Microsoft
+documents automatic disablement after 12 hours; it is not a long-term retention
+or compliance archive. Re-enable before an approved diagnostic/evaluation window
+and verify actual records. No paid Blob storage or monitoring workspace was added.
+[Microsoft App Service diagnostic guidance](https://learn.microsoft.com/en-us/azure/app-service/troubleshoot-diagnostic-logs).
+
+```powershell
+az webapp log config -g cemsproj -n cems-leyra --application-logging filesystem --level information --output none
+az webapp log download -g cemsproj -n cems-leyra --log-file artifacts/cems-logs.private.zip --output none
+```
+
+Keep the HTTP middleware category at Information through the protected host
+setting. Restrict downloaded logs to the authorized operator and do not attach
+raw archives to public issues or commits. Institutional long-term retention and
+remote-restore policy remain unapproved; the local recovery rehearsal and Azure
+seven-day backup setting retain their documented scopes.
+
+The unused Vercel campus-events project was permanently deleted only after the
+user's immediate confirmation. Azure resources, SQL data and GitHub were retained.
+Two disposable visual users and their own rows were removed after browser checks.
+Each performance fixture restored original table counts. Temporary workstation
+firewall rules were removed; original approved rules were preserved.
 
 ## Historical release preparation — 2026-12-02
 

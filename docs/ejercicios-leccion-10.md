@@ -5,7 +5,7 @@
 | Ruta | Recursos | Aplicación | Límites observados |
 | --- | --- | --- | --- |
 | Manual | Operador configura Azure | Operador publica el ZIP probado | Facilita entender cada paso; requiere registrar revisión, hash y resultado. |
-| Híbrida, seleccionada | Recursos existentes y migración separada | CI produce el ZIP y CD lo publica mediante OIDC | Ejecutada: run 46933952033 correcto; 144 pruebas aprobadas y comprobación HTTPS correcta. |
+| Híbrida, seleccionada | Recursos existentes y migración separada | CI produce el ZIP y CD lo publica mediante OIDC | Ejecutada: run 46992306942 correcto; 144 pruebas aprobadas y comprobación HTTPS correcta. |
 | Automatizada | Infraestructura declarativa y configuración revisadas | Pipeline con validación y aprobación | No ejecutada; no se crean recursos adicionales ni identidades con permisos amplios para compararla. |
 | Asistida | Cambios de automatización sujetos a revisión | Pipeline ejecuta cambios aprobados | La generación de archivos no demuestra su ejecución ni autoriza costos o privilegios. |
 
@@ -21,7 +21,7 @@ El fallback Basic quedó Online. Se confirmó una base vacía antes de aplicar l
 cuatro migraciones y se creó cems_runtime sin db_owner ni DDL. El principal
 administrativo no se configura como identidad de la aplicación.
 
-El despliegue alojado se verificó mediante el run 46933952033. Los flujos HTTP
+El despliegue alojado se verificó mediante el run 46992306942. Los flujos HTTP
 de roles, propiedad, inscripción, capacidad y cancelación se ejecutaron en Azure;
 datos y sesión persistieron tras reiniciar. El recorrido visual completo por rol
 sigue separado de esas comprobaciones HTTP; véase Project1-Traceability.
@@ -35,7 +35,7 @@ no ampliar Website Contributor al nivel de suscripción y no entregar credencial
 SQL a PR CI. Un what-if no estima el precio ni garantiza capacidad regional.
 
 El camino elegido ya tiene infraestructura: no se incorpora un workflow de
-provisioning sin necesidad. El CD preparado descarga el artefacto de CI para
+provisioning sin necesidad. El CD ejecutado verifica el checksum y descarga el artefacto de CI para
 ese commit y usa OIDC únicamente en main; no ejecuta migraciones con el runtime.
 
 ## Ensayo de recuperación
@@ -50,5 +50,5 @@ No eliminar el grupo ni resetear cemsdb para resolver un fallo del despliegue.
 
 Se verificó el reinicio alojado con dos Events y una Registration sin cambios,
 y la aceptación de la misma cookie Administrator sin iniciar sesión de nuevo.
-Ejecución: https://github.com/JJ-Gaby/CampusEvents/actions/runs/46933952033.
+Ejecución: https://github.com/JJ-Gaby/CampusEvents/actions/runs/46992306942.
 RPO/RTO y retención institucional no se inventan.
