@@ -57,6 +57,18 @@ the complete isolated relational/HTTP suite: 144 passed, zero failed/skipped,
 verification console is a separate ignored operator tool, not a new application
 endpoint or a committed project requirement.
 
+The private remaining-workflow verifier then completed all 23 checks on the
+deployed URL. Administrator Category create/edit/refresh, in-use deletion refusal,
+unused Category confirmation/delete/404-after-refresh, Organizer grant/removal
+and refusal after fresh login, and authenticated Logout/challenge passed.
+An Organizer-only account requesting another owner's Draft Details received
+404 without the Draft title; foreign Edit also returned 404. Owner-confirmed
+Draft deletion was followed by a 404. Two temporary fictional accounts and their
+fixture Category/Draft were removed afterward; existing named verification
+accounts were untouched. Evidence: ignored artifacts/hosted-remaining-result.json.
+These are actual hosted HTTP/Identity checks, separate from a complete visual
+browser and keyboard acceptance pass.
+
 Lesson 01's temporary exercises were replayed on detached historical commit
 7d1e8bd in an ignored worktree, not on the current application. Its original
 test passed; an intentionally incorrect expected title failed; restoring the
