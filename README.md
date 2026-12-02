@@ -251,7 +251,8 @@ The selected deployment path is hybrid and reuses the existing Azure resources.
 
 `tools/CampusEvents.AdminBootstrap` is an operator-only initial provisioning
 command, separate from the hosted web application. Its procedure was approved
-by the user on 2026-12-02; execution is pending. It requires an empty user table,
+by the user on 2026-12-02 and executed successfully; count-only SQL verification
+confirmed one Administrator and no Organizer membership. It requires an empty user table,
 the expected cemsproje/cemsdb schema and verified TLS. It uses Identity to hash
 a newly entered Production password, creates the two application roles and
 assigns only Administrator to the new account in one transaction. It adds no

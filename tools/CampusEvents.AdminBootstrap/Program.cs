@@ -10,6 +10,24 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+int exitCode;
+try { exitCode = await BootstrapAsync(args); }
+catch (Exception exception)
+{
+    Console.Error.WriteLine(exception is SqlException sql
+        ? $"Database operation refused (SQL error {sql.Number}). No success is claimed."
+        : "Provisioning did not complete. Review the operator log; no success is claimed.");
+    exitCode = 2;
+}
+if (!Console.IsInputRedirected)
+{
+    Console.WriteLine("Press any key to close this window.");
+    Console.ReadKey(intercept: true);
+}
+return exitCode;
+
+static async Task<int> BootstrapAsync(string[] args)
+{
 // Operator-only initial provisioning; this program exposes no HTTP endpoint.
 var rawConnection = Environment.GetEnvironmentVariable("CEMS_BOOTSTRAP_CONNECTION");
 if (string.IsNullOrWhiteSpace(rawConnection) && args.Length == 2 && args[0] == "--credential-file")
@@ -73,6 +91,12 @@ var confirmation = ReadPassword();
 if (password != confirmation)
 {
     Console.Error.WriteLine("Passwords differ. No changes made.");
+    return 2;
+}
+if (password.Length < 8 || !password.Any(c => c is >= 'a' and <= 'z')
+    || !password.Any(c => c is >= 'A' and <= 'Z') || !password.Any(c => c is >= '0' and <= '9'))
+{
+    Console.Error.WriteLine("Password requires at least 8 characters, an uppercase letter, a lowercase letter and a digit. No changes made.");
     return 2;
 }
 Console.Write("Type CREATE INITIAL ADMINISTRATOR to authorize this account: ");
@@ -139,4 +163,5 @@ static string ReadPassword()
         if (key.Key == ConsoleKey.Backspace) { if (value.Length > 0) value.Length--; }
         else if (!char.IsControl(key.KeyChar)) value.Append(key.KeyChar);
     }
+}
 }

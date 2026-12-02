@@ -212,3 +212,24 @@ returned those three rules only: no 0.0.0.0 Allow Azure services rule and no
 open address range. End-to-end hosted SQL access still requires deployment
 and its HTTPS acceptance checks; firewall configuration alone is not evidence
 of a working hosted application.
+
+## Production Administrator bootstrap — 2026-12-02
+
+The user approved and executed the operator-only tool interactively. The first
+attempt rejected a password missing uppercase/lowercase characters; its
+transaction rolled back and all user/role counts remained zero. The tool now
+validates that input before connecting and keeps its result visible instead of
+terminating with an unhandled exception. Windows execution policy was not changed;
+the compiled .NET executable reads the Windows-encrypted credential directly.
+
+The subsequent execution reported success. Independent count-only SQL verification:
+1 user, 2 application roles, 1 Administrator membership, 0 Organizer memberships.
+No email or password is recorded here. No Development seed, Event or Category was
+inserted by bootstrap. The hosted application still uses cems_runtime rather than
+the administrative bootstrap credential. Role workflows and hosted login are not
+yet certified by this provisioning result.
+
+Remote CI was explicitly dispatched after the PR events did not start runs:
+https://github.com/JJ-Gaby/CampusEvents/actions/runs/46932524704 (disposable
+failure gate) and https://github.com/JJ-Gaby/CampusEvents/actions/runs/46932551349
+(lesson-10). Both were observed in progress; final results remain pending.
